@@ -2,6 +2,7 @@ import PragmaActor from "@/core/pragma/actor";
 import Animator from "../components/animator";
 import Sprite from "../components/sprite";
 import EntitiesObject, { AnimsID } from "../managers/entitiesObject";
+import { RENDER_ORDER, SPRITES } from "../managers/generalData";
 interface SparkProps {
   position: Position2D;
 }
@@ -15,8 +16,8 @@ export default class Spark extends PragmaActor {
     this.addComponent(Sprite, {
       tint: [184, 115, 51, 255],
       crop: EntitiesObject.animations[AnimsID.sparks].crop,
-      sprite: EntitiesObject.sprites.anims,
-      zIndex: EntitiesObject.renderOrder.decoFront,
+      sprite: SPRITES.anims,
+      zIndex: RENDER_ORDER.decoFront,
     });
     this.events.on("animationEnd", () => this.selfDestroy());
   }
