@@ -12,9 +12,17 @@ export const ACTIONS = {
   select: { mouse: "LEFT", mods: "NoMod" },
   stopShooting: { key: KEY.escape, mods: "NoMod" },
   toggleBuild: { key: KEY.tab, mods: "NoMod" },
+  toggleQuests: { key: KEY.j, mods: "NoMod" },
   cancelBuild: { key: KEY.escape, mods: "NoMod" },
   place: { mouse: "LEFT", mods: "NoMod" },
   rotateBuild: { mouse: "RIGHT", mods: "NoMod" },
+  pilotLeft: { key: KEY.a, mods: "NoMod" },
+  pilotRight: { key: KEY.d, mods: "NoMod" },
+  pilotTrigger: { key: KEY.space, mods: "NoMod" },
+  pilotCancel: { key: KEY.escape, mods: "NoMod" },
+  skipStep: { key: KEY.space, mods: "NoMod" },
+  // dev-only for testing cutscenes, remove before final release
+  pauseCutscene: { key: KEY.p, mods: "NoMod" },
 } satisfies Record<string, ActionBinding>;
 
 export type ActionName = keyof typeof ACTIONS;

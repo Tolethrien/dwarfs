@@ -9,10 +9,21 @@ const TILE_MAP_BLOCKS: f32 = 0.0;
 const TILE_MAP_BACKGROUNDS: f32 = 1.0;
 const TILE_MAP_GLOW: f32 = 2.0;
 const TILE_MAP_BLUEPRINT: f32 = 3.0;
+const TILE_MAP_SURFACE_BLUEPRINT: f32 = 4.0;
+const TILE_MAP_SURFACE_BLOCKED: f32 = 5.0;
 // the blueprint: a thick line every few tiles (its wave's front: BLUEPRINT_EDGE in globals.wgsl)
 const BLUEPRINT_MAJOR_EVERY: u32 = 10u;
+const SURFACE_PAPER: vec3f = vec3f(0.22, 0.13, 0.025);
+const SURFACE_LINE: vec3f = vec3f(1.0, 0.85, 0.52);
+const SURFACE_BLOCKED: vec3f = vec3f(0.11, 0.065, 0.012);
+const SURFACE_HATCH: vec3f = vec3f(0.28, 0.17, 0.035);
 
 fn material(in: MaterialInput) -> vec4f {
+  if (in.params.x == TILE_MAP_SURFACE_BLUEPRINT || in.params.x == TILE_MAP_SURFACE_BLOCKED) {
+    let surfaceTile = in.world / map.tileSize;
+    let blocked = in.params.x == TILE_MAP_SURFACE_BLOCKED;
+    return surfaceBlueprintColor(surfaceTile, dpdx(surfaceTile), dpdy(surfaceTile), in.params.y, in.params.z, blocked);
+  }
   let mapInTiles = map.sizeInTiles;
   let tilePosition = in.uv * mapInTiles;
   // from the continuous position, before any branch: the in-tile fraction jumps at tile edges
@@ -131,6 +142,50 @@ fn blueprintColor(word: u32, tile: vec2u, tilePosition: vec2f, tileDx: vec2f, ti
   color = mix(color, palette.line.rgb, edge * 0.5);
   let strength = select(mix(palette.shape.y, 1.0, edge), palette.shape.x, open);
   return mix(vec4f(unknown, 1.0), vec4f(color * strength, strength), discovered);
+}
+
+fn surfaceBlueprintColor(
+  tilePosition: vec2f,
+  tileDx: vec2f,
+  tileDy: vec2f,
+  radius: f32,
+  centerIndex: f32,
+  blocked: bool,
+) -> vec4f {
+  if (radius <= 0.0) {
+    return vec4f(0.0);
+  }
+  let tile = vec2i(floor(tilePosition));
+  let width = u32(map.sizeInTiles.x);
+  let center = vec2f(f32(u32(centerIndex) % width), f32(u32(centerIndex) / width));
+  let distance = length(vec2f(tile) - center);
+  if (distance > radius) {
+    return vec4f(0.0);
+  }
+  let palette = map.blueprint;
+  let edge = smoothstep(radius - BLUEPRINT_EDGE, radius, distance);
+  let pixel = max(abs(tileDx) + abs(tileDy), vec2f(0.0001));
+  let fraction = fract(tilePosition);
+  let toLine = min(fraction, 1.0 - fraction) / pixel;
+  let thin = 1.0 - smoothstep(0.5, 1.5, min(toLine.x, toLine.y));
+  let major = (abs(tile) % vec2i(i32(BLUEPRINT_MAJOR_EVERY))) == vec2i(0);
+  let toMajor = select(vec2f(1e6), fraction / pixel, major);
+  let thick = 1.0 - smoothstep(1.5, 2.5, min(toMajor.x, toMajor.y));
+  if (blocked) {
+    let hatchPerTile = palette.shape.z;
+    let across = (tilePosition.x + tilePosition.y) * hatchPerTile;
+    let acrossPixel = max((abs(tileDx.x + tileDx.y) + abs(tileDy.x + tileDy.y)) * hatchPerTile, 0.0001);
+    let toHatch = min(fract(across), 1.0 - fract(across)) / acrossPixel;
+    let hatch = 1.0 - smoothstep(0.5, 1.5, toHatch);
+    var color = mix(SURFACE_BLOCKED, SURFACE_HATCH, hatch);
+    color = mix(color, SURFACE_HATCH, max(thin * 0.35, thick * 0.8));
+    color = mix(color, SURFACE_LINE, edge * 0.5);
+    return vec4f(color, 1.0);
+  }
+  var color = mix(SURFACE_PAPER, SURFACE_LINE, max(thin * 0.35, thick * 0.8));
+  color = mix(color, SURFACE_LINE, edge * 0.5);
+  let strength = palette.shape.x;
+  return vec4f(color * strength, strength);
 }
 
 // no background: zero alpha, what lies under the map shows through (engravings later)

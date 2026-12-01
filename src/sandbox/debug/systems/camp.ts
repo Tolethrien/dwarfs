@@ -6,8 +6,10 @@ import { BUILDINGS, BuildingsID } from "../../game/content/structures";
 import { formatAmount, RESOURCE_IDS, RESOURCES } from "../../game/content/resources";
 import { costText } from "../format";
 import Buildings from "../../game/systems/mine/buildings";
+import Discovery from "../../game/systems/world/discovery";
 import Terrain from "../../game/systems/world/terrain";
 import { HEADQUARTERS } from "../../game/components/buildings/headquarters";
+import { campMaxRow, isInCampMine, reinforceCampWall } from "../../game/world/campZone";
 import { action, choice, control, idsOf, page, values } from "../pages";
 
 const BUILDING = choice(idsOf<BuildingsID>(BUILDINGS), (id) => BUILDINGS[id].name);
@@ -18,10 +20,12 @@ function boxText(box: Box) {
 
 export default class CampDebug extends PragmaSystem {
   declare private buildings: Buildings;
+  declare private discovery: Discovery;
   declare private terrain: Terrain;
 
   awake(): void {
     this.buildings = this.scene.getSystem(Buildings);
+    this.discovery = this.scene.getSystem(Discovery);
     this.terrain = this.scene.getSystem(Terrain);
     this.reports();
     page("camp", "buildings", "Buildings", "Raise the mine level and add or remove camp buildings without paying for them.", () => [
@@ -45,7 +49,24 @@ export default class CampDebug extends PragmaSystem {
       action("building", "agh", "Build the AGH", [], () => {
         if (!this.buildings.isStanding(BuildingsID.agh)) this.buildings.buildAgh();
       }),
+      action("building", "clearCamp", "Clear camp grotto", [], () => this.clearCamp()),
+      action("building", "reinforceWall", "Reinforce camp wall", [], () => reinforceCampWall(this.terrain)),
     ], true);
+  }
+
+  private clearCamp() {
+    const world = this.terrain.world;
+    const width = world.mapInTiles.width;
+    const maxY = Math.min(world.mapInTiles.height - 1, campMaxRow());
+    const cleared: Position2D[] = [];
+    for (let gy = 0; gy <= maxY; gy++) {
+      for (let gx = 0; gx < width; gx++) {
+        if (!isInCampMine(world, gx, gy)) continue;
+        this.terrain.clear(gx, gy);
+        cleared.push({ x: gx, y: gy });
+      }
+    }
+    this.discovery.revealTiles(cleared);
   }
 
   private reports() {

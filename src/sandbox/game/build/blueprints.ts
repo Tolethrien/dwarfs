@@ -5,22 +5,26 @@ import Structure from "../actors/structure";
 import type { RectLookStyle } from "../components/structures/rectLook";
 import ShaftDigging from "../components/mine/shaftDigging";
 import type { ResourceCost } from "../content/resources";
-import { STRUCTURES, type BuildingsID } from "../content/structures";
-import { CAMP_BUILDINGS, MINE_SHAFT } from "../sceneData";
-import Rails from "../systems/mine/rails";
-import Stations from "../systems/mine/stations";
-import { buildingPlaceAt, type BuildingPlace } from "../world/buildingShape";
+import { BUILDINGS, STRUCTURES, type BuildingsID } from "../content/structures";
+import { MINE_SHAFT } from "../sceneData";
+import { buildingConnectors, buildingPlaceAt, type BuildingPlace, type ShaftSide } from "../world/buildingShape";
 import { RAILS, drawRail, jointAt, railEnd, railTiles, railToward } from "../world/railShape";
-import { stationBodyAt, stationFootprint } from "../world/stationShape";
+import {
+  crackLauncherBodyAt,
+  crackTilesUnder,
+  shaftLauncherAt,
+  stationBodyAt,
+  stationFootprint,
+} from "../world/stationShape";
 import type { BuildRule, BuildTool, Placement } from "./build";
 import { BUILD_LOOK } from "./look";
 import { aboveShaftBottom } from "./rules/aboveShaftBottom";
 import { clearSpace } from "./rules/clearSpace";
 import { discovered } from "./rules/discovered";
 import { dugOut } from "./rules/dugOut";
+import { inCampMine, inCampSurface } from "./rules/inCampZone";
 import { insideMap } from "./rules/insideMap";
 import { jointSpacing, type JointPlacement } from "./rules/jointSpacing";
-import { maxDepth } from "./rules/maxDepth";
 import { railAnchored, railBranching, railClearance, type RailPlacement } from "./rules/railRules";
 import { shaftFitsMap, shaftLimit } from "./rules/shaftRules";
 import { stationSpacing, type StationPlacement } from "./rules/stationSpacing";
@@ -41,6 +45,11 @@ interface BuildingPlacement extends Placement {
 
 interface StructurePlacement extends Placement {
   readonly rect: Rect;
+}
+
+interface ShaftLauncherPlacement extends Placement {
+  readonly body: Box;
+  readonly side: ShaftSide;
 }
 
 export interface StructureBlueprintConfig {
@@ -74,30 +83,105 @@ export function shaftSegmentTool(segment: number, title: string, cost: ResourceC
 }
 
 export function buildingTool(id: BuildingsID, title: string, cost: ResourceCost): BuildTool {
+  const onSurface = BUILDINGS[id].placement === "surface";
   return stamp<BuildingPlacement>({
     title: title,
     cost: cost,
     locate(anchor, _rotation, ctx) {
       const place = buildingPlaceAt(ctx.world, id, anchor);
+      const tiles =
+        place.mode === "free" ? [...Grid.tilesIn(place.base), ...buildingConnectors(place.base)] : Grid.tilesIn(place.base);
       return {
         place: place,
         base: place.base,
-        reserve: place.reserve,
-        tiles: Grid.tilesIn(place.base),
+        reserve: place.mode === "surface" ? undefined : place.reserve,
+        tiles: tiles,
         spaceShape: boxShape(place.reserve),
       };
     },
+    rules: onSurface
+      ? [uniqueBuilding(id), inCampSurface(), clearSpace({ reason: "Something else stands here", checkTerrain: false })]
+      : [
+          uniqueBuilding(id),
+          insideMap(),
+          inCampMine(),
+          discovered(),
+          clearSpace({ reason: "Something else keeps this room" }),
+          dugOut(),
+        ],
+    build(placement, ctx) {
+      ctx.buildings.build(id, placement.place);
+    },
+  });
+}
+
+export function shaftLauncherTool(title: string, cost: ResourceCost): BuildTool {
+  const spacing = STRUCTURES.shaftLauncher.spacing;
+  return stamp<ShaftLauncherPlacement>({
+    title: title,
+    cost: cost,
+    locate(anchor, _rotation, ctx) {
+      const placed = shaftLauncherAt(ctx.world, anchor);
+      return {
+        body: placed.body,
+        side: placed.side,
+        base: placed.body,
+        tiles: Grid.tilesIn(placed.body),
+        spaceShape: boxShape(placed.body),
+      };
+    },
     rules: [
-      uniqueBuilding(id),
       insideMap(),
-      maxDepth(STRUCTURES.buildings.maxDepth, `Buildings stand only down to ${STRUCTURES.buildings.maxDepth} tiles`),
-      aboveShaftBottom({ reason: "It goes only by the shaft, not under it" }),
+      aboveShaftBottom({ reason: "It goes only along the shaft, not under it" }),
       discovered(),
-      clearSpace({ reason: "Something else keeps this room" }),
+      {
+        check(placement, ctx) {
+          const stations = ctx.stations;
+          const row = placement.body.y;
+          const tooClose = stations.shaftLaunchers.some(
+            (other) => other.shaftWall === placement.side && Math.abs(stations.launcherOf(other).tiles.y - row) < spacing,
+          );
+          if (tooClose) return { reason: `Launchers on the same wall are at least ${spacing} rows apart`, tiles: [] };
+          return undefined;
+        },
+      },
+      clearSpace({ reason: "Something else stands here" }),
+    ],
+    build(placement, ctx) {
+      ctx.stations.buildShaftLauncher(placement.body, placement.side);
+    },
+  });
+}
+
+export function crackLauncherTool(title: string, cost: ResourceCost): BuildTool {
+  return stamp<StationPlacement>({
+    title: title,
+    cost: cost,
+    locate(anchor) {
+      const body = crackLauncherBodyAt(anchor);
+      const footprint = stationFootprint(body);
+      return {
+        body: body,
+        base: footprint,
+        tiles: Grid.tilesIn(footprint),
+        spaceShape: boxShape(footprint),
+      };
+    },
+    rules: [
+      insideMap(),
+      discovered(),
+      {
+        check(placement, ctx) {
+          if (crackTilesUnder(ctx.world, placement.body).length === 0)
+            return { reason: "Place directly above cracked obsidian", tiles: [] };
+          return undefined;
+        },
+      },
+      clearSpace({ reason: "Something else stands here" }),
       dugOut(),
     ],
     build(placement, ctx) {
-      ctx.scene.sharedData.require(CAMP_BUILDINGS).build(id, placement.place);
+      ctx.stations.buildCrackLauncher(placement.body);
     },
   });
 }
@@ -124,7 +208,7 @@ export function stationTool(title: string, cost: ResourceCost): BuildTool {
       dugOut(),
     ],
     build(placement, ctx) {
-      ctx.scene.getSystem(Stations).build(placement.body);
+      ctx.stations.build(placement.body);
     },
   });
 }
@@ -153,7 +237,7 @@ export function jointTool(title: string, cost: ResourceCost): BuildTool {
       dugOut(),
     ],
     build(placement, ctx) {
-      ctx.scene.getSystem(Rails).buildJoint(placement.joint);
+      ctx.rails.buildJoint(placement.joint);
     },
   });
 }
@@ -163,10 +247,9 @@ export function railTool(cost: ResourceCost): BuildTool {
     cost: cost,
     hint: "Drag from a connector or rail",
     start(ctx) {
-      const rails = ctx.scene.getSystem(Rails);
-      const stations = ctx.scene.getSystem(Stations);
-      const from = rails.nearestAnchor(ctx.mouseSpot(), stations.railAnchors, BLUEPRINTS.railReach);
-      if (from === undefined) return { refusal: "Start at a station's connector or a rail" };
+      const anchors = [...ctx.stations.railAnchors, ...ctx.buildings.railAnchors];
+      const from = ctx.rails.nearestAnchor(ctx.mouseSpot(), anchors, BLUEPRINTS.railReach);
+      if (from === undefined) return { refusal: "Start at a connector or a rail" };
       return { from: from };
     },
     span(from, ctx) {
@@ -200,7 +283,7 @@ export function railTool(cost: ResourceCost): BuildTool {
       railBranching(),
     ],
     build(placement, ctx) {
-      ctx.scene.getSystem(Rails).build(placement.segment);
+      ctx.rails.build(placement.segment);
     },
   });
 }
@@ -251,6 +334,6 @@ export function structureTool(config: StructureBlueprintConfig): BuildTool {
 
 export function mineRemoveTool(): BuildTool {
   return removeTool({
-    paintRemovers: [(tiles, ctx) => ctx.scene.getSystem(Rails).remove(tiles)],
+    paintRemovers: [(tiles, ctx) => ctx.rails.remove(tiles)],
   });
 }

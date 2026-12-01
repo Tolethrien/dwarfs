@@ -31,12 +31,19 @@ const TABS: TabItem<Tab>[] = [
 
 const MARKET_UI = {
   width: 720,
+  height: 460,
   columns: { look: 32, have: 110, amount: 170, price: 110, deal: 170 },
 };
 
 // one stepper a tab: what's picked to sell isn't what's picked to buy
 export default class MarketUI {
-  private readonly window = new UIWindow({ kind: "docked", width: MARKET_UI.width, title: "Market", closeOnMove: closeOnCameraMove() });
+  private readonly window = new UIWindow({
+    kind: "docked",
+    width: MARKET_UI.width,
+    height: MARKET_UI.height,
+    title: "Market",
+    closeOnMove: closeOnCameraMove(),
+  });
   private tab: Tab = "sell";
   private readonly picked: Record<Tab, Map<MarketGood, number>> = { sell: new Map(), buy: new Map() };
   // the price is built again on each step, the cost element is static
@@ -133,7 +140,7 @@ export default class MarketUI {
   }
 
   // from one pack up to what the store holds (selling) or the beer pays for (buying)
-  private pick(good: MarketGood, step: -1 | 0 | 1) {
+  private pick(good: MarketGood, step: number) {
     const most = Math.max(1, this.tab === "sell" ? this.actions.packsHeld(good) : this.actions.packsAffordable(good));
     this.picked[this.tab].set(good, Math.min(Math.max(1, this.packsOf(good) + step), most));
     this.showPrice(good);

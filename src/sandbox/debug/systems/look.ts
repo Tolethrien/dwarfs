@@ -6,7 +6,8 @@ import { STRUCTURES } from "../../game/content/structures";
 import { FLICKER } from "../../game/components/common/lamp";
 import { DWARF } from "../../game/actors/dwarf";
 import { DISCOVERY } from "../../game/systems/world/discovery";
-import { DIRECTOR } from "../../game/systems/core/director";
+import Director, { CAMERA_ZONES, DIRECTOR } from "../../game/systems/core/director";
+import BuildMode from "../../game/systems/mine/buildMode";
 import MapView from "../../game/systems/world/mapView";
 import Decos from "../../game/systems/world/decos";
 import Discovery from "../../game/systems/world/discovery";
@@ -129,11 +130,15 @@ export default class LookDebug extends PragmaSystem {
   declare private mapView: MapView;
   declare private decos: Decos;
   declare private discovery: Discovery;
+  declare private buildMode: BuildMode;
+  declare private director: Director;
 
   awake(): void {
     this.mapView = this.scene.getSystem(MapView);
     this.decos = this.scene.getSystem(Decos);
     this.discovery = this.scene.getSystem(Discovery);
+    this.buildMode = this.scene.getSystem(BuildMode);
+    this.director = this.scene.getSystem(Director);
     this.viewPage();
     tunePage(
       "look",
@@ -233,7 +238,26 @@ export default class LookDebug extends PragmaSystem {
           get: () => this.discovery.fullLight,
           set: (on) => this.discovery.setFullLight(on === true),
         },
+        {
+          key: "locked",
+          label: "locked rock",
+          control: control.toggle,
+          get: () => this.buildMode.lockedShown,
+          set: (on) => (this.buildMode.lockedShown = on === true),
+        },
         { key: "hideUi", label: "hide ui", control: control.toggle, get: () => !Navi.root.active, set: (on) => Navi.root.setActive(on !== true) },
+      ]),
+      values("Camera", "game.camera", [
+        {
+          key: "bounds",
+          label: "bounds",
+          control: control.select(CAMERA_ZONES),
+          get: () => this.director.zone,
+          set: (value) => {
+            const zone = CAMERA_ZONES.find((item) => item === value);
+            if (zone !== undefined) this.director.setZone(zone);
+          },
+        },
       ]),
     ], true);
   }

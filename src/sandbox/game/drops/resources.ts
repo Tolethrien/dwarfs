@@ -20,7 +20,8 @@ export function formatResourceRange(id: ResourcesID, range: AmountRange, multipl
   if (min === max) return formatAmount(id, min);
   const low = Math.round(min * 10) / 10;
   const high = Math.round(max * 10) / 10;
-  return `${low}–${high} ${RESOURCES[id].unit}`;
+  const unit = RESOURCES[id].unit;
+  return unit ? `${low}–${high} ${unit}` : `${low}–${high}`;
 }
 
 export function describeResourceDrop(drop: ResourceDrop) {

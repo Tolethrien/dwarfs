@@ -1,6 +1,7 @@
 import PragmaComponent from "@pragma/component";
 import { Draw, Light } from "@aurora/urp/draw/draw";
 import type { MaterialParams } from "@aurora/urp/draw/drawTypes";
+import AxiomColor from "@axiom/color";
 import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
 import Time from "@engine/time";
@@ -36,20 +37,22 @@ export function glowParams(kind: LightsID, plan: PlanLook) {
   return StructurePlan.paramsOf(plan) ?? lightGlowParams(kind);
 }
 
-export function shine(kind: LightsID, position: Position2D, phase: number, direction?: number) {
+export function shine(kind: LightsID, position: Position2D, phase: number, direction?: number, strength = 1) {
+  if (strength <= 0) return;
   const light = LIGHTS[kind];
   let swing = 0;
   if (light.flicker) {
     const wander = noise.fractal1D(Time.getTimeInSeconds() * light.flicker.speed + phase);
     swing = light.flicker.amount * AxiomMath.clamp(wander * FLICKER.stretch, -1, 1);
   }
-  const intensity = light.intensity * (1 + swing);
+  const intensity = light.intensity * (1 + swing) * strength;
+  const radiusScale = AxiomMath.lerp(0.35, 1, strength);
   const falloff = light.falloff ?? LIGHT_FALLOFF;
   if (light.cone && direction !== undefined) {
     Light.cone({
       position: position,
       direction: direction,
-      length: light.cone.length * (1 + swing * FLICKER.radius),
+      length: light.cone.length * (1 + swing * FLICKER.radius) * radiusScale,
       spread: light.cone.spread,
       softness: light.cone.softness,
       color: light.color,
@@ -60,7 +63,7 @@ export function shine(kind: LightsID, position: Position2D, phase: number, direc
     if (light.radius > 0) {
       Light.point({
         position: position,
-        radius: light.radius * (1 + swing * FLICKER.radius),
+        radius: light.radius * (1 + swing * FLICKER.radius) * radiusScale,
         color: light.color,
         intensity: intensity * (light.cone.auraIntensity ?? 0.4),
         falloff: falloff,
@@ -71,7 +74,7 @@ export function shine(kind: LightsID, position: Position2D, phase: number, direc
   }
   Light.point({
     position: position,
-    radius: light.radius * (1 + swing * FLICKER.radius),
+    radius: light.radius * (1 + swing * FLICKER.radius) * radiusScale,
     color: light.color,
     intensity: intensity,
     falloff: falloff,
@@ -87,6 +90,7 @@ interface LampProps {
 
 export default class Lamp extends PragmaComponent {
   public light: LightsID;
+  public strength = 1;
   private readonly offset: Position2D | undefined;
   private readonly bulb: LampProps["bulb"];
   private readonly phase = AxiomMath.randomFloat(0, 1000);
@@ -100,6 +104,9 @@ export default class Lamp extends PragmaComponent {
   }
 
   render(): void {
+    const strength = AxiomMath.clamp(this.strength, 0, 1);
+    if (strength <= 0) return;
+
     const pos = this.actor.transform.getRenderPosition();
     const rotation = this.actor.transform.getRenderRotation();
     const sprite = this.getSibling(LayeredSprite);
@@ -121,13 +128,13 @@ export default class Lamp extends PragmaComponent {
     if (LIGHTS[this.light].cone) {
       direction = flipped ? rotation + Math.PI : rotation;
     }
-    shine(this.light, this.origin, this.phase, direction);
+    shine(this.light, this.origin, this.phase, direction, strength);
 
     if (this.bulb) {
       Draw.circle({
         position: { x: this.origin.x, y: this.origin.y, z: this.bulb.zIndex },
-        radius: this.bulb.radius,
-        color: LIGHTS[this.light].color,
+        radius: this.bulb.radius * AxiomMath.lerp(0.35, 1, strength),
+        color: AxiomColor.withAlpha(LIGHTS[this.light].color, Math.round(255 * strength)),
         material: Glow.material,
         params: lightGlowParams(this.light),
       });

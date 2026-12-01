@@ -9,6 +9,9 @@ export enum ResourcesID {
   ironBars,
   concrete,
   wood,
+  flare,
+  driller,
+  magicBarrier,
 }
 
 export enum ResourceCategory {
@@ -32,6 +35,7 @@ export interface ResourceData {
   icon: Crop;
   category?: ResourceCategory;
   viewFrom: ResourceView;
+  hidden?: boolean;
 }
 
 export const RESOURCES: Record<ResourcesID, ResourceData> = {
@@ -43,6 +47,9 @@ export const RESOURCES: Record<ResourcesID, ResourceData> = {
   [ResourcesID.ironBars]: { name: "Iron bars", unit: "kg", icon: RESOURCE_SHEET.frames.iron.crop, category: ResourceCategory.materials, viewFrom: 2 },
   [ResourcesID.concrete]: { name: "Concrete", unit: "kg", icon: RESOURCE_SHEET.frames.stone.crop, category: ResourceCategory.materials, viewFrom: 2 },
   [ResourcesID.wood]: { name: "Wood", unit: "kg", icon: RESOURCE_SHEET.frames.wood.crop, category: ResourceCategory.materials, viewFrom: 2 },
+  [ResourcesID.flare]: { name: "Flare", unit: "", icon: RESOURCE_SHEET.frames.mixed.crop, viewFrom: 2, hidden: true },
+  [ResourcesID.driller]: { name: "Driller", unit: "", icon: RESOURCE_SHEET.frames.iron.crop, viewFrom: 2, hidden: true },
+  [ResourcesID.magicBarrier]: { name: "Magic barrier", unit: "", icon: RESOURCE_SHEET.frames.sapphire.crop, viewFrom: 2, hidden: true },
 };
 
 // Object.keys gives enum numbers as strings
@@ -50,5 +57,7 @@ export const RESOURCE_IDS = Object.keys(RESOURCES).map(Number) as ResourcesID[];
 
 // one decimal at most, none for a whole amount: 100 L, 21.6 L
 export function formatAmount(id: ResourcesID, amount: number) {
-  return `${Math.round(amount * 10) / 10} ${RESOURCES[id].unit}`;
+  const value = Math.round(amount * 10) / 10;
+  const unit = RESOURCES[id].unit;
+  return unit ? `${value} ${unit}` : `${value}`;
 }

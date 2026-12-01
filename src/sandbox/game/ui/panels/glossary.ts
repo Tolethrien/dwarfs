@@ -26,6 +26,7 @@ import { text } from "../elements/text";
 
 const GLOSSARY_UI = {
   width: 680,
+  windowHeight: 510,
   height: 380,
   listWidth: 230,
   stripeWidth: 3,
@@ -191,6 +192,7 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
     label: "Glossary",
     bar: "top",
     width: GLOSSARY_UI.width,
+    height: GLOSSARY_UI.windowHeight,
     badge: () => glossary.unreadCount,
     onClose() {
       tabBarHost = undefined;

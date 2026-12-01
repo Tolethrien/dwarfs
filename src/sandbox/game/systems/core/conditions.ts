@@ -21,6 +21,10 @@ export default class Conditions extends PragmaSystem {
     this.connect(events.shaft.deepened, () => this.notify("shaft"));
     this.connect(events.calendar.hourStarted, () => this.notify("calendar"));
     this.connect(events.player.unlocked, () => this.notify("plans"));
+    this.connect(events.buildings.changed, () => this.notify("buildings"));
+    this.connect(events.phase.changed, () => this.notify("phases"));
+    this.connect(events.quests.activated, () => this.notify("quests"));
+    this.connect(events.quests.completed, () => this.notify("quests"));
   }
 
   public isMet(condition: Condition) {

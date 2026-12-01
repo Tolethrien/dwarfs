@@ -2,6 +2,8 @@ import PragmaSystem from "@pragma/system";
 import { debug } from "@debug";
 import { BlocksID } from "../../game/content/blocks";
 import { STORY_EVENTS, StoryEventID, type StoryEvent } from "../../game/content/events/storyEvents";
+import { PHASE_IDS, PHASES } from "../../game/content/phases";
+import Phases from "../../game/systems/core/phases";
 import PlayerStats from "../../game/systems/core/playerStats";
 import StoryEvents from "../../game/systems/core/storyEvents";
 import Calendar from "../../game/systems/core/calendar";
@@ -24,14 +26,17 @@ const IDS = {
 };
 
 const EVENT = choice(IDS.events, (id) => StoryEventID[id]);
+const PHASE = choice(PHASE_IDS, (id) => PHASES[id].name);
 
 export default class StoryDebug extends PragmaSystem {
   declare private buildings: Buildings;
+  declare private gamePhases: Phases;
   declare private player: PlayerStats;
   declare private story: StoryEvents;
   declare private calendar: Calendar;
 
   awake(): void {
+    this.gamePhases = this.scene.getSystem(Phases);
     this.player = this.scene.getSystem(PlayerStats);
     this.story = this.scene.getSystem(StoryEvents);
     this.calendar = this.scene.getSystem(Calendar);
@@ -48,6 +53,13 @@ export default class StoryDebug extends PragmaSystem {
     page("story", "events", "Events", "Story events: jump the game to a stage, play an event now, or skip it.", () => {
       const event = { key: "event", control: EVENT.control, value: EVENT.names[0] };
       return [
+        action("story", "phase", "Set phase", [
+          { key: "phase", control: PHASE.control, value: PHASE.names[0] },
+        ], (args) => {
+          const id = PHASE.id(args.phase);
+          this.gamePhases.set(id);
+          toast(`Phase: ${PHASES[id].name}`, "info");
+        }),
         action("story", "jump", "Jump to", [
           { key: "stage", control: control.select(STORY.stages), value: STORY.stages[0] },
         ], (args) => this.jumpTo(STORY.stages.find((stage) => stage === args.stage) ?? STORY.stages[0])),
@@ -67,8 +79,6 @@ export default class StoryDebug extends PragmaSystem {
       return;
     }
     if (stage === "HQ 2 + AGH") {
-      this.story.markDone(StoryEventID.marketOpens);
-      this.story.markDone(StoryEventID.aghOpens);
       if (this.buildings.mineLevel < 2) this.buildings.setMineLevel(2);
       if (!this.buildings.isStanding(BuildingsID.market)) this.buildings.buildMarket();
       if (!this.buildings.isStanding(BuildingsID.agh)) this.buildings.buildAgh();

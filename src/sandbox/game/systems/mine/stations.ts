@@ -4,37 +4,60 @@ import { Camera } from "@engine/camera/camera";
 import { assert } from "@axiom/utils";
 import AABB from "@axiom/AABB";
 import Station, { STATION } from "../../actors/station";
+import Flare from "../../actors/flare";
+import Driller from "../../actors/driller";
+import PilotProbe from "../../actors/pilotProbe";
+import MagicBarrier from "../../actors/magicBarrier";
 import type Dwarf from "../../actors/dwarf";
 import type { Removable } from "../../build/space";
 import BuildFootprint from "../../components/structures/buildFootprint";
 import Launcher from "../../components/mine/launcher";
+import PilotFlight from "../../components/projectiles/pilotFlight";
 import Storage, { type Stock } from "../../components/common/storage";
 import Drinker from "../../components/dwarfs/drinker";
 import Shift from "../../components/dwarfs/shift";
 import Travel from "../../components/common/travel";
 import { MainTraitsID } from "../../content/traits";
 import type { SpecialBeerID } from "../../content/beers";
-import { ResourcesID } from "../../content/resources";
+import { BlocksID } from "../../content/blocks";
+import { LAUNCH_ITEM_IDS, LAUNCH_ITEMS, type LaunchItemID } from "../../content/items";
+import { RESOURCES, ResourcesID } from "../../content/resources";
 import { BuildingsID, STRUCTURES } from "../../content/structures";
 import { CAMP_STORE } from "../../sceneData";
-import { clearStation, stationRailEnds, standStation } from "../../world/stationShape";
+import type { ShaftSide } from "../../world/buildingShape";
+import {
+  clearShaftLauncher,
+  clearStation,
+  crackTilesUnder,
+  standShaftLauncher,
+  standStation,
+  stationRailEnds,
+} from "../../world/stationShape";
 import StationMenuUI from "../../ui/stations/menu";
 import { toast } from "../../ui/elements/toast";
 import Roster from "../dwarfs/roster";
 import Terrain from "../world/terrain";
 import Discovery from "../world/discovery";
-import Rails from "./rails";
 import Transport, { type RideOrder, type StationPlace } from "./transport";
 import GameEvents from "../core/gameEvents";
+import Conditions from "../core/conditions";
+import { hasBuilding } from "../../conditions/hasBuilding";
 import ShootMode from "./shootMode";
+import PilotMode from "./pilotMode";
 
-export type OrderProblem = "notConnected" | "noFreeDwarf" | "noBeer" | "stationFull";
+export type OrderProblem = "noTavern" | "notConnected" | "noFreeDwarf" | "noBeer" | "stationFull";
 
 const ORDER_PROBLEMS: Record<OrderProblem, (main: MainTraitsID) => string> = {
-  notConnected: () => "The station isn't connected to the shaft",
+  noTavern: () => "Build a tavern first",
+  notConnected: () => "No working route from the tavern",
   noFreeDwarf: (main) => `No free ${MainTraitsID[main]}`,
   noBeer: () => "Not enough beer for the wage",
   stationFull: () => "The station is full",
+};
+
+const STATIONS = {
+  home: [BuildingsID.tavern, BuildingsID.headquarters],
+  hasBrewery: hasBuilding(BuildingsID.brewery),
 };
 
 const REMOVE_PROBLEMS = {
@@ -51,10 +74,11 @@ export default class Stations extends PragmaSystem {
   declare private store: Stock;
   declare private terrain: Terrain;
   declare private discovery: Discovery;
-  declare private rails: Rails;
   declare private transport: Transport;
   declare private events: GameEvents;
+  declare private conditions: Conditions;
   declare private shootMode: ShootMode;
+  declare private pilotMode: PilotMode;
   declare private menu: StationMenuUI;
 
   awake(): void {
@@ -62,11 +86,15 @@ export default class Stations extends PragmaSystem {
     this.store = this.scene.sharedData.require(CAMP_STORE);
     this.terrain = this.scene.getSystem(Terrain);
     this.discovery = this.scene.getSystem(Discovery);
-    this.rails = this.scene.getSystem(Rails);
     this.transport = this.scene.getSystem(Transport);
     this.events = this.scene.getSystem(GameEvents);
+    this.conditions = this.scene.getSystem(Conditions);
     this.shootMode = this.scene.getSystem(ShootMode);
+    this.pilotMode = this.scene.getSystem(PilotMode);
     this.connect(this.events.dwarfs.shiftEnded, (dwarf) => this.sendHome(dwarf));
+    this.connect(this.events.shaft.deepened, () => {
+      if (this.stations.length === 0) this.openShaftStation();
+    });
     this.transport.useStations(() =>
       this.stations.map((station) => ({ station: station, place: this.placeOf(station) })),
     );
@@ -92,10 +120,18 @@ export default class Stations extends PragmaSystem {
       stateOf: (dwarf) => this.roster.stateOf(dwarf),
       canShoot: (station) => this.launcherOf(station).queue.length > 0,
       shoot: (station) => this.startShooting(station),
+      items: (station) => this.launchableItems(station),
+      itemCount: (item) => this.store.get(item),
+      shootItem: (station, item) => this.startShootingItem(station, item),
       recall: (station, working) => this.recall(station, working),
       inTavern: () => this.roster.inTavern(),
+      hasBrewery: () => this.conditions.isMet(STATIONS.hasBrewery),
       sendNow: (dwarf, hours, beer, station) => this.sendNow(dwarf, hours, beer, station),
     });
+  }
+
+  start(): void {
+    if (this.stations.length === 0 && this.terrain.world.shaftDepth > 0) this.openShaftStation();
   }
 
   public openShaftStation() {
@@ -118,6 +154,10 @@ export default class Stations extends PragmaSystem {
     return this.menu.isOpen;
   }
 
+  public closeMenu() {
+    this.menu.close();
+  }
+
   public get selectedHours() {
     return this.menu.selectedHours;
   }
@@ -136,26 +176,20 @@ export default class Stations extends PragmaSystem {
   }
 
   public isConnected(station: Station) {
-    if (station.atShaft) return true;
-    return this.rails.leads(
-      this.railEndsOf(station),
-      [...this.railEndsOf(this.shaftStation), ...this.rails.workingJoints.map((joint) => joint.anchor)],
-      this.links,
-    );
+    const home = this.dwarfHome();
+    return home !== undefined && this.transport.canReach(home, station);
+  }
+
+  private dwarfHome() {
+    return STATIONS.home.find((id) => this.transport.hasDoor(id));
   }
 
   private placeOf(station: Station): StationPlace {
-    return { body: this.launcherOf(station).tiles, atShaft: station.atShaft };
+    return { body: this.launcherOf(station).tiles, atShaft: station.atShaft, shaftWall: station.shaftWall };
   }
 
-  private get shaftStation() {
-    const shaft = this.stations.find((station) => station.atShaft);
-    assert(shaft !== undefined, "No station at the shaft's bottom");
-    return shaft;
-  }
-
-  private get links() {
-    return this.stations.map((station) => this.railEndsOf(station));
+  public get shaftLaunchers() {
+    return this.stations.filter((station) => station.shaftWall !== undefined);
   }
 
   private railEndsOf(station: Station) {
@@ -163,7 +197,9 @@ export default class Stations extends PragmaSystem {
   }
 
   public get railAnchors(): Position2D[] {
-    return this.stations.flatMap((station) => this.railEndsOf(station));
+    return this.stations
+      .filter((station) => station.shaftWall === undefined)
+      .flatMap((station) => this.railEndsOf(station));
   }
 
   // it blows its crater around it like the starting one's, so a ball has room to fly out (no
@@ -187,6 +223,65 @@ export default class Stations extends PragmaSystem {
         x: (body.x + body.w / 2) * tile,
         y: (body.y + body.h / 2) * tile,
       },
+      removable: (actor) => this.removableFor(actor),
+    });
+    this.stations.push(station);
+    this.scene.spawnActor(station);
+  }
+
+  public buildShaftLauncher(body: Box, side: ShaftSide) {
+    const radius = STRUCTURES.shaftLauncher.crater;
+    const middle = AABB.getCenter(body);
+    this.terrain.blast(middle, {
+      radius: radius,
+      power: Infinity,
+      edge: 1,
+      jag: STRUCTURES.station.crater.jag,
+    });
+    this.discovery.revealCrater(middle, radius);
+    standShaftLauncher(this.terrain, body);
+    const tile = this.terrain.tile;
+    const station = new Station({
+      name: `Launcher ${++this.built}`,
+      tile: tile,
+      position: {
+        x: (body.x + body.w / 2) * tile,
+        y: (body.y + body.h / 2) * tile,
+      },
+      shaftWall: side,
+      removable: (actor) => this.removableFor(actor),
+    });
+    this.stations.push(station);
+    this.scene.spawnActor(station);
+  }
+
+  public buildCrackLauncher(body: Box) {
+    const crack = crackTilesUnder(this.terrain.world, body);
+    let lowestY = body.y + body.h;
+    for (const tile of crack) {
+      this.terrain.place(tile.x, tile.y, BlocksID.air);
+      lowestY = Math.max(lowestY, tile.y + 1);
+    }
+    const radius = STRUCTURES.crackLauncher.crater;
+    const outlet = { x: body.x + body.w / 2, y: lowestY + 1 };
+    this.terrain.blast(outlet, {
+      radius: radius,
+      power: Infinity,
+      edge: 1,
+      jag: STRUCTURES.station.crater.jag,
+    });
+    this.discovery.revealTiles(crack);
+    this.discovery.revealCrater(outlet, radius);
+    standStation(this.terrain, body);
+    const tile = this.terrain.tile;
+    const station = new Station({
+      name: `Crack launcher ${++this.built}`,
+      tile: tile,
+      position: {
+        x: (body.x + body.w / 2) * tile,
+        y: (body.y + body.h / 2) * tile,
+      },
+      crack: true,
       removable: (actor) => this.removableFor(actor),
     });
     this.stations.push(station);
@@ -232,15 +327,19 @@ export default class Stations extends PragmaSystem {
   public remove(station: Station) {
     assert(this.removeProblem(station) === undefined, `${station.name} can't be removed now`);
     this.recall(station, false);
-    clearStation(this.terrain, this.launcherOf(station).tiles);
+    const tiles = this.launcherOf(station).tiles;
+    if (station.shaftWall !== undefined) clearShaftLauncher(this.terrain, tiles);
+    else clearStation(this.terrain, tiles);
     station.getComponent(BuildFootprint)?.detach();
     this.stations.splice(this.stations.indexOf(station), 1);
     this.scene.deleteActor(station);
   }
 
   public orderProblem(main: MainTraitsID, hours: number, station: Station): OrderProblem | undefined {
+    if (this.dwarfHome() === undefined) return "noTavern";
     if (!this.isConnected(station)) return "notConnected";
-    if (this.roster.assignedTo(station).length >= STATION.manualLimit) return "stationFull";
+    const limit = station.isLauncher ? STATION.launcherLimit : STATION.manualLimit;
+    if (this.roster.assignedTo(station).length >= limit) return "stationFull";
     const dwarf = this.roster.freeWorker(main);
     if (!dwarf) return "noFreeDwarf";
     if (!this.store.canAfford(this.wage(dwarf, hours))) return "noBeer";
@@ -252,14 +351,15 @@ export default class Stations extends PragmaSystem {
   public order(main: MainTraitsID, hours: number, beer: SpecialBeerID | undefined, station: Station) {
     const problem = this.orderProblem(main, hours, station);
     const dwarf = this.roster.freeWorker(main);
+    const home = this.dwarfHome();
     assert(
-      problem === undefined && dwarf !== undefined,
+      problem === undefined && dwarf !== undefined && home !== undefined,
       `Order of ${MainTraitsID[main]} to ${station.name} has a problem: ${problem}`,
     );
     this.store.pay(this.wage(dwarf, hours));
     this.roster.send(dwarf, station);
     const launcher = this.launcherOf(station);
-    this.transport.send(dwarf, BuildingsID.tavern, {
+    this.transport.send(dwarf, home, {
       goal: { to: "station", station: station },
       onArrive: () => {
         this.scene.deleteActor(dwarf);
@@ -285,8 +385,9 @@ export default class Stations extends PragmaSystem {
   }
 
   private homeOrder(dwarf: Dwarf, leaving?: Station): RideOrder {
+    const home = this.dwarfHome() ?? BuildingsID.headquarters;
     return {
-      goal: { to: "building", id: BuildingsID.tavern, leaving: leaving },
+      goal: { to: "building", id: home, leaving: leaving },
       onArrive: () => this.arriveHome(dwarf),
       onCutOff: () => this.arriveHome(dwarf),
     };
@@ -384,6 +485,82 @@ export default class Stations extends PragmaSystem {
       release: () => launcher.release(),
       dropAim: () => launcher.dropAim(),
     });
+  }
+
+  private launchableItems(station: Station) {
+    return LAUNCH_ITEM_IDS.filter((item) => {
+      if (this.store.get(item) <= 0) return false;
+      return !station.isLauncher || LAUNCH_ITEMS[item].fromLauncher;
+    });
+  }
+
+  private startShootingItem(station: Station, item: LaunchItemID) {
+    if (station.isLauncher && !LAUNCH_ITEMS[item].fromLauncher) return;
+    if (this.store.get(item) <= 0) {
+      toast(`No ${RESOURCES[item].name} left`, "info");
+      return;
+    }
+    const launcher = this.launcherOf(station);
+    this.menu.close();
+    this.shootMode.enter({
+      canShoot: () => this.stations.includes(station) && this.store.get(item) > 0,
+      label: () => `${RESOURCES[item].name} · ${station.name} · left ${this.store.get(item)}`,
+      pull: (from, to) => launcher.pull(from, to, !station.isLauncher),
+      release: () => this.fireItem(station, item),
+      dropAim: () => launcher.dropAim(),
+    });
+  }
+
+  private fireItem(station: Station, item: LaunchItemID) {
+    const launcher = this.launcherOf(station);
+    const aim = launcher.takeAim();
+    if (!aim) return;
+    if (!this.store.pay({ [item]: 1 })) return;
+    const data = LAUNCH_ITEMS[item];
+    const origin = station.transform.getPosition();
+    if (data.kind === "flare") {
+      this.scene.spawnActor(
+        new Flare({
+          position: origin,
+          direction: aim.direction,
+          power: aim.power,
+          item: data,
+        }),
+      );
+      return;
+    }
+    if (data.kind === "driller") {
+      this.scene.spawnActor(
+        new Driller({
+          position: origin,
+          direction: aim.direction,
+          passThrough: launcher.tiles,
+          item: data,
+        }),
+      );
+      return;
+    }
+    if (data.kind === "magicBarrier") {
+      const probe = new PilotProbe({
+        position: origin,
+        direction: aim.direction,
+        power: aim.power,
+        passThrough: launcher.tiles,
+        item: data,
+        onDeploy: (pos) =>
+          this.scene.spawnActor(
+            new MagicBarrier({
+              position: pos,
+              radius: data.barrierRadius,
+              durationHours: data.barrierHours,
+            }),
+          ),
+      });
+      this.scene.spawnActor(probe);
+      const flight = probe.getComponent(PilotFlight);
+      assert(flight !== undefined, "PilotProbe has no PilotFlight");
+      this.pilotMode.enter(flight.asPilotable(RESOURCES[item].name));
+    }
   }
 
   public launcherOf(station: Station) {

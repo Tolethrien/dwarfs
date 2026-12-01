@@ -7,11 +7,15 @@ export interface PlayerSignals {
   unlocked: Signal<string>;
 }
 
+const PLAYER_START = {
+  plans: [] as string[],
+};
+
 // the player's own record: who signed the directive, what they did since
 export default class PlayerStats extends PragmaSystem {
   public name = "";
   private readonly mined = new Map<BlocksID, number>();
-  private readonly plans = new Set<string>();
+  private readonly plans = new Set<string>(PLAYER_START.plans);
   private total = 0;
   declare private events: GameEvents;
 

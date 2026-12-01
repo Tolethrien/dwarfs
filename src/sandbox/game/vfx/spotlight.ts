@@ -19,25 +19,34 @@ export const SPOTLIGHT = {
 export default class SpotlightLayer implements VfxLayer {
   private target: Box | undefined;
   private progress = 0;
+  private applied = false;
   private readonly center = { x: 0.5, y: 0.5 };
 
   public set(target: Box | undefined) {
     this.target = target;
   }
 
-  // on real time: the bullet time doesn't slow it; runs in render so it follows this frame's camera
-  public render() {
+  // on real time: the bullet time doesn't slow it
+  public update(_delta: number, rawDelta: number) {
     const shown = this.target !== undefined && Camera.isInView(this.target);
     if (!shown && this.progress === 0) return;
-    if (this.target !== undefined) this.aim(this.target);
     const seconds = shown ? SPOTLIGHT.seconds.in : SPOTLIGHT.seconds.out;
-    const step = Time.getRawDeltaTime() / seconds;
+    const step = rawDelta / seconds;
     this.progress = AxiomMath.clamp(this.progress + (shown ? step : -step), 0, 1);
-    const home = SPOTLIGHT.home;
+  }
+
+  // runs in render so the aim follows this frame's camera
+  public render() {
     if (this.progress === 0) {
-      this.resetPost();
+      if (this.applied) {
+        this.applied = false;
+        this.resetPost();
+      }
       return;
     }
+    this.applied = true;
+    if (this.target !== undefined) this.aim(this.target);
+    const home = SPOTLIGHT.home;
     const eased = Easing.easeOutCubic(this.progress);
     const breath = (Math.sin((Time.getTimeInSeconds() / SPOTLIGHT.breath.seconds) * Math.PI * 2) + 1) / 2;
     const swell = 1 + (breath - 0.5) * SPOTLIGHT.breath.amount;
@@ -66,8 +75,9 @@ export default class SpotlightLayer implements VfxLayer {
 
   public clear() {
     this.target = undefined;
-    if (this.progress > 0) {
+    if (this.progress > 0 || this.applied) {
       this.progress = 0;
+      this.applied = false;
       this.resetPost();
     }
   }

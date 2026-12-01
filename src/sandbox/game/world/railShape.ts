@@ -66,6 +66,22 @@ export function drawRail(from: Position2D, to: Position2D, tile: number, color =
   });
 }
 
+export function bodyRailConnectors(body: Box): Position2D[] {
+  const row = body.y + body.h - 1;
+  return [
+    { x: body.x - 1, y: row },
+    { x: body.x + body.w, y: row },
+  ];
+}
+
+export function bodyRailEnds(body: Box): Position2D[] {
+  const corner = body.y + body.h;
+  return [
+    { x: body.x - 1, y: corner },
+    { x: body.x + body.w + 1, y: corner },
+  ];
+}
+
 export function railEnd(segment: RailSegment) {
   return railPoint(segment, segment.length);
 }

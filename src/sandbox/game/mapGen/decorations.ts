@@ -29,30 +29,33 @@ export const DECO_GEN = {
   shallowDepth: 0.35,
 };
 
+const PLAIN_POOL: BiomeDecoPool = {
+  chance: { floor: 0.28, ceiling: 0.22, wall: 0.12, corner: 0.24 },
+  mushroomShare: 0.32,
+  floor: [
+    { id: DecosID.rubble, weight: 3 },
+    { id: DecosID.stalagmiteTall, weight: 2 },
+    { id: DecosID.stalagmiteWide, weight: 2 },
+    { id: DecosID.quartzCluster, weight: 1.2 },
+  ],
+  mushrooms: [
+    DecosID.mushroomsAmber,
+    DecosID.mushroomsCyan,
+    DecosID.mushroomsViolet,
+    DecosID.mushroomsCrimson,
+    DecosID.mushroomsBone,
+  ],
+  ceiling: [
+    { id: DecosID.stalactites, weight: 4 },
+    { id: DecosID.roots, weight: 1.5 },
+    { id: DecosID.mossStrip, weight: 1 },
+  ],
+  wall: [DecosID.shelfMushroomsBrown, DecosID.shelfMushroomsRust, DecosID.shelfMushroomsBlue],
+};
+
 const POOLS: Record<BiomesID, BiomeDecoPool> = {
-  [BiomesID.none]: {
-    chance: { floor: 0.28, ceiling: 0.22, wall: 0.12, corner: 0.24 },
-    mushroomShare: 0.32,
-    floor: [
-      { id: DecosID.rubble, weight: 3 },
-      { id: DecosID.stalagmiteTall, weight: 2 },
-      { id: DecosID.stalagmiteWide, weight: 2 },
-      { id: DecosID.quartzCluster, weight: 1.2 },
-    ],
-    mushrooms: [
-      DecosID.mushroomsAmber,
-      DecosID.mushroomsCyan,
-      DecosID.mushroomsViolet,
-      DecosID.mushroomsCrimson,
-      DecosID.mushroomsBone,
-    ],
-    ceiling: [
-      { id: DecosID.stalactites, weight: 4 },
-      { id: DecosID.roots, weight: 1.5 },
-      { id: DecosID.mossStrip, weight: 1 },
-    ],
-    wall: [DecosID.shelfMushroomsBrown, DecosID.shelfMushroomsRust, DecosID.shelfMushroomsBlue],
-  },
+  [BiomesID.none]: PLAIN_POOL,
+  [BiomesID.camp]: PLAIN_POOL,
   [BiomesID.overgrown]: {
     chance: { floor: 0.45, ceiling: 0.5, wall: 0.22, corner: 0.2 },
     mushroomShare: 0.72,

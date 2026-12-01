@@ -28,6 +28,7 @@ import GameGlobals from "./game/gpu/gameGlobals";
 import Glow from "./game/gpu/glow";
 import Mist from "./game/gpu/mist";
 import StructurePlan from "./game/gpu/structurePlan";
+import MagicBarrierMaterial from "./game/gpu/magicBarrier";
 import { startGame } from "./game/mapSetup";
 import { bindActions } from "./game/content/actions";
 import { closeMenu, openMenu } from "./menu/menuSetup";
@@ -85,6 +86,7 @@ async function preload() {
   Glow.register();
   Mist.register();
   StructurePlan.register();
+  MagicBarrierMaterial.register();
 
   await Cello.initialize({
     preloadSounds: [

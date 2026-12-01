@@ -2,8 +2,9 @@ import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
 import SeededRandom from "@axiom/seedRandom";
 import { assert } from "@axiom/utils";
-import { BlocksID } from "../content/blocks";
+import { BLOCKS } from "../content/blocks";
 import { BIOMES, BiomesID } from "../content/biomes";
+import { placeCampZone } from "../world/campZone";
 import type World from "../world/world";
 
 // depth: the area's middle as a share of the map's height; across: where its middle may land as a
@@ -25,6 +26,7 @@ export const BIOME_GEN = {
 const SALT = { random: 4, warpX: 800, warpY: 900, fill: 1100 };
 
 export function placeBiomes(world: World, seed: number) {
+  placeCampZone(world, seed);
   const noise = new Noise(seed);
   const random = new SeededRandom(SeededRandom.derive(seed, SALT.random));
   for (const area of BIOME_GEN.areas) {
@@ -43,7 +45,7 @@ export function placeBiomes(world: World, seed: number) {
     for (let gy = Math.floor(center.y) - reach.y; gy <= Math.floor(center.y) + reach.y; gy++)
       for (let gx = Math.floor(center.x) - reach.x; gx <= Math.floor(center.x) + reach.x; gx++) {
         const type = world.getType(gx, gy);
-        if (type === BlocksID.void || type === BlocksID.obsidian) continue;
+        if (BLOCKS[type].str === Infinity) continue;
         const out = outFromMiddle(noise, area.radius, center, offset, gx, gy);
         if (out > 1) continue;
         world.biomes[world.tileIndex(gx, gy)] = id;

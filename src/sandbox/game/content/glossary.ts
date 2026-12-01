@@ -2,9 +2,11 @@ import { BiomesID } from "./biomes";
 import { BlocksID } from "./blocks";
 import { formatAmount, RESOURCES, ResourcesID } from "./resources";
 import { RecipeID, RECIPES } from "./smelter";
+import { BuildingsID } from "./structures";
+import { MainTraitsID, TraitsID } from "./traits";
 import { describeResourceDrop } from "../drops/resources";
 
-export type GlossaryCategoryID = "mine" | "crew" | "structures" | "recipes" | "world";
+export type GlossaryCategoryID = "mine" | "crew" | "structures" | "items" | "recipes" | "world";
 
 export type GlossarySubcategoryID =
   | "blocks"
@@ -14,6 +16,7 @@ export type GlossarySubcategoryID =
   | "traits"
   | "buildings"
   | "constructs"
+  | "equipment"
   | "smelter"
   | "kingdom"
   | "mission";
@@ -23,7 +26,10 @@ export type GlossaryUnlock =
   | { kind: "deflect"; block: BlocksID }
   | { kind: "resource"; resource: ResourcesID }
   | { kind: "biome"; biome: BiomesID }
-  | { kind: "plan"; plan: string };
+  | { kind: "plan"; plan: string }
+  | { kind: "class"; main: MainTraitsID }
+  | { kind: "trait"; trait: TraitsID }
+  | { kind: "building"; building: BuildingsID };
 
 export interface GlossaryCategoryData {
   id: GlossaryCategoryID;
@@ -50,6 +56,7 @@ export const GLOSSARY_CATEGORIES: GlossaryCategoryData[] = [
   { id: "mine", title: "Mine" },
   { id: "crew", title: "Crew" },
   { id: "structures", title: "Structures" },
+  { id: "items", title: "Items" },
   { id: "recipes", title: "Recipes" },
   { id: "world", title: "World" },
 ];
@@ -62,6 +69,7 @@ export const GLOSSARY_SUBCATEGORIES: GlossarySubcategoryData[] = [
   { id: "traits", category: "crew", title: "Traits" },
   { id: "buildings", category: "structures", title: "Buildings" },
   { id: "constructs", category: "structures", title: "Constructs" },
+  { id: "equipment", category: "items", title: "Station Items" },
   { id: "smelter", category: "recipes", title: "Smelter" },
   { id: "kingdom", category: "world", title: "Kingdom" },
   { id: "mission", category: "world", title: "Our Mission" },
@@ -98,7 +106,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Sandstone",
     lore: "Warm, layered rock just beneath the topsoil. Crumbles easily enough for early crews and yields usable stone.",
-    facts: ["HP: 4.5", "Yield: 0.5 kg Stone"],
+    facts: ["HP: 4.5", "Yield: 0.75 kg Stone"],
     unlock: { kind: "mine", block: BlocksID.sandstone },
   },
   {
@@ -106,7 +114,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Stone",
     lore: "The stubborn grey backbone of the mountain. Loud under the pick, reliable in mortar, endless in supply.",
-    facts: ["HP: 6", "Yield: 0.5 kg Stone"],
+    facts: ["HP: 6", "Yield: 0.75 kg Stone"],
     unlock: { kind: "mine", block: BlocksID.stone },
   },
   {
@@ -114,7 +122,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Coal Vein",
     lore: "Black seams that smoulder in the lamp-light. Without coal, the smelters go cold and the whole camp stalls.",
-    facts: ["HP: 6.5", "Yield: 0.25 kg Coal"],
+    facts: ["HP: 6.5", "Yield: 0.5 kg Coal"],
     unlock: { kind: "mine", block: BlocksID.coal },
   },
   {
@@ -122,7 +130,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Iron Ore",
     lore: "Heavy, metallic veins prized by smiths and bureaucrats alike. Tougher than plain rock — bring proper miners.",
-    facts: ["HP: 7.2", "Yield: 1 kg Iron ore"],
+    facts: ["HP: 7.2", "Yield: 0.5 kg Iron ore"],
     unlock: { kind: "mine", block: BlocksID.iron },
   },
   {
@@ -179,7 +187,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     title: "Miner",
     lore: "Seasoned hands who know how to read a seam and keep their footing when the tunnel shakes.",
     facts: ["Base DMG: 4", "Speed: 3", "Wage: 4 L/h"],
-    startsUnlocked: true,
+    unlock: { kind: "class", main: MainTraitsID.miner },
   },
   {
     id: "crew.pyro",
@@ -187,7 +195,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     title: "Pyro",
     lore: "Smells of saltpetre and singed beard. Every swing of his pick cracks the rock around it too, so stand well back.",
     facts: ["Base DMG: 3", "Speed: 3", "Wage: 5 L/h", "Each strike also deals 3 DMG to adjacent blocks"],
-    unlock: { kind: "plan", plan: "pyro" },
+    unlock: { kind: "class", main: MainTraitsID.pyro },
   },
   {
     id: "trait.tired",
@@ -195,7 +203,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     title: "Tired",
     lore: "Push a dwarf past his limits and he will simply sit down with an empty mug until morale returns.",
     facts: ["Triggers below 30 morale", "Clears at 60 morale in the Tavern"],
-    startsUnlocked: true,
+    unlock: { kind: "trait", trait: TraitsID.tired },
   },
   {
     id: "structure.hq",
@@ -206,12 +214,57 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     startsUnlocked: true,
   },
   {
+    id: "structure.tavern",
+    subcategory: "buildings",
+    title: "Tavern",
+    lore: "Warm lanterns, full tankards, and a sturdy roof underground. Where dwarfs rest between shifts and new applicants leave their papers.",
+    facts: ["Restores morale", "Receives new applications daily at 12:00"],
+    startsUnlocked: true,
+  },
+  {
     id: "structure.palisade",
     subcategory: "constructs",
     title: "Palisade",
     lore: "Timber beams wedged across a tunnel to redirect flying dwarfs and hold back unwanted guests.",
     facts: ["HP: 10", "Friendly bounces wear 1 HP regardless of DMG"],
     unlock: { kind: "plan", plan: "palisade" },
+  },
+  {
+    id: "item.flare",
+    subcategory: "equipment",
+    title: "Flare",
+    lore: "A sputtering crimson signal flare packed with magnesium and red saltpetre. Fired in a high arc straight through solid stone to scout what waits in the dark.",
+    facts: [
+      "Launched from Stations (full 360° aim)",
+      "Flies in a gravity arc through ordinary rock and reveals fog of war",
+      "Stops on Obsidian and burns briefly where it strikes",
+    ],
+    unlock: { kind: "resource", resource: ResourcesID.flare },
+  },
+  {
+    id: "item.driller",
+    subcategory: "equipment",
+    title: "Driller",
+    lore: "A clockwork iron boring head built for punching clean tunnels straight into deep rock. Leaves nothing standing in its path — and nothing left to haul back.",
+    facts: [
+      "Launched from Stations and Shaft Launchers",
+      "Bores a straight tunnel for 6.75 s without collecting resources",
+      "Stops on Obsidian, buildings, and locked rock",
+    ],
+    unlock: { kind: "resource", resource: ResourcesID.driller },
+  },
+  {
+    id: "item.magicBarrier",
+    subcategory: "equipment",
+    title: "Magic Barrier",
+    lore: "An experimental dwarven runic ward forged by the scholars of AGH. Steered into position by hand, it swells into a one-way dome that lets working dwarfs in and keeps them bouncing on the vein.",
+    facts: [
+      "Launched from Stations in Pilot mode (pull sets speed, A/D steers, Space deploys)",
+      "Time locks to x1 while piloting",
+      "One-way dome (radius 8 tiles, lasts 6 h): dwarfs enter from outside and bounce off the inside",
+      "Blocked by Obsidian",
+    ],
+    unlock: { kind: "resource", resource: ResourcesID.magicBarrier },
   },
   {
     id: "recipe.ironBars",

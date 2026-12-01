@@ -21,6 +21,7 @@ import { tooltip } from "../elements/tooltip";
 
 const AGH_UI = {
   width: 480,
+  height: 360,
 };
 
 const TABS: TabItem<AghCategoryID>[] = AGH_CATEGORY_IDS.map((id) => ({
@@ -29,9 +30,11 @@ const TABS: TabItem<AghCategoryID>[] = AGH_CATEGORY_IDS.map((id) => ({
 }));
 
 export interface AghActions {
+  connected: () => boolean;
   levelOf: (id: AghUpgradeID) => number;
   maxLevelOf: (id: AghUpgradeID) => number;
   nextLevel: (id: AghUpgradeID) => AghUpgradeLevel | undefined;
+  missing: (id: AghUpgradeID) => string[];
   upgrade: (id: AghUpgradeID) => boolean;
 }
 
@@ -39,6 +42,7 @@ export default class AghUI {
   private readonly window = new UIWindow({
     kind: "docked",
     width: AGH_UI.width,
+    height: AGH_UI.height,
     title: "AGH",
     closeOnMove: closeOnCameraMove(),
   });
@@ -60,6 +64,10 @@ export default class AghUI {
     this.window.close();
   }
 
+  public refresh() {
+    if (this.window.isOpen) this.showTab();
+  }
+
   public update() {
     this.window.update();
   }
@@ -73,6 +81,11 @@ export default class AghUI {
     Navi.clear(this.tabBar);
     tabs(this.tabBar, TABS, this.tab, (tab) => this.pick(tab));
     Navi.clear(this.body);
+    if (!this.actions.connected()) {
+      text(this.body, "Not connected to the network — connect this building to the shaft with rails", {
+        color: UI_THEME.colors.lacking,
+      });
+    }
     const list = upgradesIn(this.tab);
     if (list.length === 0) {
       text(this.body, "Nothing to research here yet", { color: UI_THEME.colors.muted });
@@ -85,18 +98,25 @@ export default class AghUI {
     const level = this.actions.levelOf(id);
     const max = this.actions.maxLevelOf(id);
     const next = this.actions.nextLevel(id);
+    const lacking = this.actions.missing(id);
+    const connected = this.actions.connected();
+    const locked = lacking.length > 0;
     const shown = next ?? AGH_UPGRADES[id].levels[max - 1];
     const item = column(parent);
     const action = button(
       item,
       `${shown.title} (${level}/${max})`,
       () => {
-        if (next !== undefined) this.askUpgrade(id, next);
+        if (next !== undefined && !locked && connected) this.askUpgrade(id, next);
       },
-      { disabled: next === undefined, sprite: "red" },
+      { disabled: next === undefined || locked || !connected, sprite: "red" },
     );
-    tooltip(action, shown.description);
-    text(item, shown.description, { color: UI_THEME.colors.muted });
+    tooltip(action, locked ? lacking.join(", ") : shown.description);
+    if (locked) {
+      text(item, lacking.join(", "), { color: UI_THEME.colors.lacking });
+    } else {
+      text(item, shown.description, { color: UI_THEME.colors.muted });
+    }
   }
 
   private askUpgrade(id: AghUpgradeID, level: AghUpgradeLevel) {

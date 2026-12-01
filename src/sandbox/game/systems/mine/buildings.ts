@@ -3,6 +3,7 @@ import Grid from "@axiom/grid";
 import InputManager from "@engine/inputManager";
 import { Camera } from "@engine/camera/camera";
 import { assert } from "@axiom/utils";
+import type { Signal } from "@axiom/events";
 import { BlocksID } from "../../content/blocks";
 import { BUILDINGS, BuildingsID } from "../../content/structures";
 import Building from "../../actors/building";
@@ -11,24 +12,40 @@ import Headquarters, { shaftLimitAt } from "../../components/buildings/headquart
 import BuildingLook from "../../components/buildings/buildingLook";
 import { CAMP_BUILDINGS, CAMP_STORE } from "../../sceneData";
 import { shaftColumns } from "../../world/shaftShape";
-import { buildingSprite, type BuildingPlace, type ShaftSide } from "../../world/buildingShape";
+import {
+  buildingConnectors,
+  buildingIslandTiles,
+  buildingRailEnds,
+  buildingSprite,
+  type BuildingPlace,
+  type ShaftSide,
+} from "../../world/buildingShape";
 import { SURFACE } from "../../content/surface";
+import { isIntroEnabled } from "../../content/events/storyEvents";
 import GameGlobals from "../../gpu/gameGlobals";
+import GameEvents from "../core/gameEvents";
 import Terrain from "../world/terrain";
 import Transport from "./transport";
 import Vfx from "../world/vfx";
+
+const HQ_OFFSET = 50;
 
 interface Built {
   place: BuildingPlace;
   actor: Building;
 }
 
+export interface BuildingsSignals {
+  changed: Signal<void>;
+  built: Signal<BuildingsID>;
+}
+
 export default class Buildings extends PragmaSystem {
   private readonly built = new Map<BuildingsID, Built>();
   // pressed on this building: released on it too, it was a click
   private pressed: Building | undefined;
-  // while set, the other buildings don't take clicks (the intro points at one, or at none)
-  public clickOnly: BuildingsID | "none" | undefined;
+  private readonly clickFilters = new Set<ReadonlySet<BuildingsID>>();
+  declare private events: GameEvents;
   declare private terrain: Terrain;
   declare private transport: Transport;
   declare private vfx: Vfx;
@@ -39,10 +56,12 @@ export default class Buildings extends PragmaSystem {
   }
 
   awake(): void {
+    this.events = this.scene.getSystem(GameEvents);
     this.terrain = this.scene.getSystem(Terrain);
     this.transport = this.scene.getSystem(Transport);
     this.vfx = this.scene.getSystem(Vfx);
-    this.build(BuildingsID.headquarters, this.surfacePlace(BuildingsID.headquarters, "right"), false);
+    const showAtStart = !isIntroEnabled();
+    this.build(BuildingsID.headquarters, this.surfacePlace(BuildingsID.headquarters, "right", HQ_OFFSET), showAtStart);
   }
 
   update(): void {
@@ -74,6 +93,22 @@ export default class Buildings extends PragmaSystem {
     return [...this.built.keys()];
   }
 
+  public get railBodies(): Box[] {
+    const bodies: Box[] = [];
+    for (const built of this.built.values()) {
+      if (built.actor.getVisibility() && built.place.mode === "free") bodies.push(built.place.base);
+    }
+    return bodies;
+  }
+
+  public get railLinks(): Position2D[][] {
+    return this.railBodies.map((body) => buildingRailEnds(body));
+  }
+
+  public get railAnchors(): Position2D[] {
+    return this.railBodies.flatMap((body) => buildingRailEnds(body));
+  }
+
   public setMineLevel(level: number) {
     this.headquarters().level = level;
   }
@@ -98,6 +133,8 @@ export default class Buildings extends PragmaSystem {
     built.actor.setVisibility(shown);
     this.transport.setDoor(id, shown ? built.place : undefined);
     this.maskMist();
+    this.events.buildings.changed.emit(undefined);
+    if (shown) this.events.buildings.built.emit(id);
   }
 
   // the deepest row the shaft may be dug to
@@ -113,14 +150,34 @@ export default class Buildings extends PragmaSystem {
     return headquarters;
   }
 
+  public restrictClicks(allow: readonly BuildingsID[] | "none") {
+    const allowed = new Set<BuildingsID>(allow === "none" ? [] : allow);
+    this.clickFilters.add(allowed);
+    let active = true;
+    return {
+      release: () => {
+        if (!active) return;
+        active = false;
+        this.clickFilters.delete(allowed);
+      },
+    };
+  }
+
   private underMouse() {
     const tile = this.terrain.worldToTile(Camera.screenToWorld(InputManager.getMousePos()));
     for (const [id, built] of this.built) {
-      if (this.clickOnly !== undefined && id !== this.clickOnly) continue;
+      if (!this.isClickable(id)) continue;
       if (!built.actor.getVisibility()) continue;
       if (Grid.isTileInBox(built.place.base, tile)) return built.actor;
     }
     return undefined;
+  }
+
+  private isClickable(id: BuildingsID) {
+    for (const allowed of this.clickFilters) {
+      if (!allowed.has(id)) return false;
+    }
+    return true;
   }
 
   public buildMarket() {
@@ -128,13 +185,8 @@ export default class Buildings extends PragmaSystem {
   }
 
   public buildAgh() {
-    const offset = BUILDINGS[BuildingsID.headquarters].size.width + 2;
+    const offset = HQ_OFFSET + BUILDINGS[BuildingsID.headquarters].size.width + 2;
     this.build(BuildingsID.agh, this.surfacePlace(BuildingsID.agh, "right", offset));
-  }
-
-  public aghPlace() {
-    const offset = BUILDINGS[BuildingsID.headquarters].size.width + 2;
-    return this.surfacePlace(BuildingsID.agh, "right", offset);
   }
 
   private surfacePlace(id: BuildingsID, side: ShaftSide, offset = 0): BuildingPlace {
@@ -142,12 +194,20 @@ export default class Buildings extends PragmaSystem {
     const columns = shaftColumns(this.terrain.world);
     const x = side === "left" ? columns.from - size.width - offset : columns.to + 1 + offset;
     const base = { x: x, y: -size.height, w: size.width, h: size.height };
-    return { side: side, base: base, reserve: { ...base } };
+    return { mode: "surface", side: side, base: base, reserve: { ...base } };
   }
 
   public build(id: BuildingsID, place: BuildingPlace, shown = true) {
-    const inMine = place.base.y >= 0;
+    const inMine = place.mode !== "surface";
     if (inMine) for (const tile of Grid.tilesIn(place.base)) this.terrain.place(tile.x, tile.y, BlocksID.building);
+    if (place.mode === "free") {
+      for (const tile of buildingIslandTiles(place.base)) {
+        if (!this.terrain.world.inside(tile.x, tile.y)) continue;
+        if (this.terrain.world.getType(tile.x, tile.y) === BlocksID.air) this.terrain.place(tile.x, tile.y, BlocksID.stone);
+        this.terrain.setLocked(tile.x, tile.y, true, true);
+      }
+      for (const connector of buildingConnectors(place.base)) this.terrain.place(connector.x, connector.y, BlocksID.rail);
+    }
     const tile = this.terrain.tile;
     const base = place.base;
     const ground = inMine ? 0 : SURFACE.ground;
@@ -158,6 +218,8 @@ export default class Buildings extends PragmaSystem {
     this.maskMist();
     if (shown) this.transport.setDoor(id, place);
     this.scene.spawnActor(building);
+    this.events.buildings.changed.emit(undefined);
+    if (shown) this.events.buildings.built.emit(id);
   }
 
   // its room stays dug out; the headquarters only hides, it keeps the store
@@ -168,14 +230,19 @@ export default class Buildings extends PragmaSystem {
     }
     const built = this.built.get(id);
     assert(built !== undefined, `No ${BUILDINGS[id].name} is built`);
-    if (built.place.base.y >= 0)
+    if (built.place.mode !== "surface")
       for (const tile of Grid.tilesIn(built.place.base)) this.terrain.place(tile.x, tile.y, BlocksID.air);
+    if (built.place.mode === "free") {
+      for (const connector of buildingConnectors(built.place.base)) this.terrain.place(connector.x, connector.y, BlocksID.air);
+      for (const tile of buildingIslandTiles(built.place.base)) this.terrain.setLocked(tile.x, tile.y, false, true);
+    }
     built.actor.getComponent(BuildFootprint)?.detach();
     this.built.delete(id);
     if (this.pressed === built.actor) this.pressed = undefined;
     this.maskMist();
     this.transport.setDoor(id, undefined);
     this.scene.deleteActor(built.actor);
+    this.events.buildings.changed.emit(undefined);
   }
 
   private maskMist() {

@@ -39,8 +39,12 @@ export interface LaunchAim {
   power: number;
 }
 
+export type LauncherFacing = "left" | "right" | "down";
+
 interface LauncherProps {
   tile: number;
+  facing?: LauncherFacing;
+  bodySize?: Size2D;
 }
 
 export default class Launcher extends PragmaComponent {
@@ -49,11 +53,15 @@ export default class Launcher extends PragmaComponent {
   // known before awake: a station built this frame wakes up in the next one, its tiles are asked
   // for already
   private readonly tile: number;
+  private readonly facing: LauncherFacing | undefined;
+  private readonly bodySize: Size2D;
   declare private roster: Roster;
 
   constructor(internal: InternalPCProps, props: LauncherProps) {
     super(internal);
     this.tile = props.tile;
+    this.facing = props.facing;
+    this.bodySize = props.bodySize ?? STRUCTURES.station.look.body;
   }
 
   awake(): void {
@@ -76,7 +84,7 @@ export default class Launcher extends PragmaComponent {
   // the station's body in tiles, solid: the shot goes through it, the ball bounces off it after
   public get tiles(): Box {
     const center = this.actor.transform.getPosition();
-    const body = STRUCTURES.station.look.body;
+    const body = this.bodySize;
     const tile = this.tile;
     return {
       x: Math.round(center.x / tile - body.width / 2),
@@ -88,7 +96,7 @@ export default class Launcher extends PragmaComponent {
 
   public contains(point: Position2D) {
     const center = this.actor.transform.getPosition();
-    const body = STRUCTURES.station.look.body;
+    const body = this.bodySize;
     const tile = this.tile;
     return (
       Math.abs(point.x - center.x) <= (body.width * tile) / 2 &&
@@ -96,7 +104,7 @@ export default class Launcher extends PragmaComponent {
     );
   }
 
-  public pull(from: Position2D, to: Position2D) {
+  public pull(from: Position2D, to: Position2D, free = false) {
     const x = from.x - to.x;
     const y = from.y - to.y;
     const length = Math.hypot(x, y);
@@ -105,17 +113,40 @@ export default class Launcher extends PragmaComponent {
       this.aim = null;
       return;
     }
-    const side = x >= 0 ? 1 : -1;
-    const angle = AxiomMath.clamp(Math.atan2(y, Math.abs(x)), -LAUNCHER.shotCone, LAUNCHER.shotCone);
+    if (free) {
+      this.aim = {
+        direction: { x: x / length, y: y / length },
+        power: Math.min(length / sling.fullPull, 1),
+      };
+      return;
+    }
+    if (this.facing === "down") {
+      const angle = AxiomMath.clamp(Math.atan2(x, Math.max(0, y)), -LAUNCHER.shotCone, LAUNCHER.shotCone);
+      this.aim = {
+        direction: { x: Math.sin(angle), y: Math.cos(angle) },
+        power: Math.min(length / sling.fullPull, 1),
+      };
+      return;
+    }
+    let side = x >= 0 ? 1 : -1;
+    if (this.facing === "left") side = -1;
+    else if (this.facing === "right") side = 1;
+    const horizontal = this.facing === undefined ? Math.abs(x) : Math.max(0, x * side);
+    const angle = AxiomMath.clamp(Math.atan2(y, horizontal), -LAUNCHER.shotCone, LAUNCHER.shotCone);
     this.aim = {
       direction: { x: side * Math.cos(angle), y: Math.sin(angle) },
       power: Math.min(length / sling.fullPull, 1),
     };
   }
 
-  public release() {
+  public takeAim(): LaunchAim | null {
     const aim = this.aim;
     this.aim = null;
+    return aim;
+  }
+
+  public release() {
+    const aim = this.takeAim();
     const next = this.queue[0];
     if (!aim || !next) return;
     this.queue.shift();

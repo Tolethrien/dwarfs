@@ -6,12 +6,17 @@ import type { ResourcesSignals } from "../../components/common/storage";
 import type { BiomesSignals } from "../world/biomes";
 import type { ShiftSignals } from "../../components/dwarfs/shift";
 import type { EffectsSignals } from "../../components/dwarfs/effects";
+import type { TraitsSignals } from "../../components/dwarfs/traits";
+import type { RosterSignals } from "../dwarfs/roster";
 import type { RailsSignals } from "../mine/rails";
 import type { ShaftSignals } from "../../components/mine/shaftDigging";
 import type { TavernSignals } from "../../components/buildings/tavern";
 import type { HeadquartersSignals } from "../../components/buildings/headquarters";
 import type { InboxSignals } from "../ui/inbox";
 import type { PlayerSignals } from "./playerStats";
+import type { BuildingsSignals } from "../mine/buildings";
+import type { PhasesSignals } from "./phases";
+import type { QuestsSignals } from "./quests";
 
 // only the owner of a group emits on it, everyone else just connects
 export default class GameEvents extends PragmaSystem {
@@ -40,9 +45,11 @@ export default class GameEvents extends PragmaSystem {
   public readonly rails: RailsSignals = {
     changed: new Signal(),
   };
-  public readonly dwarfs: ShiftSignals & EffectsSignals = {
+  public readonly dwarfs: ShiftSignals & EffectsSignals & TraitsSignals & RosterSignals = {
     shiftEnded: new Signal(),
     statsChanged: new Signal(),
+    traitAdded: new Signal(),
+    enlisted: new Signal(),
   };
   public readonly tavern: TavernSignals = {
     arrived: new Signal(),
@@ -56,5 +63,19 @@ export default class GameEvents extends PragmaSystem {
   };
   public readonly player: PlayerSignals = {
     unlocked: new Signal(),
+  };
+  public readonly buildings: BuildingsSignals = {
+    changed: new Signal(),
+    built: new Signal(),
+  };
+  public readonly phase: PhasesSignals = {
+    changed: new Signal(),
+  };
+  public readonly quests: QuestsSignals = {
+    activated: new Signal(),
+    ready: new Signal(),
+    completed: new Signal(),
+    failed: new Signal(),
+    changed: new Signal(),
   };
 }

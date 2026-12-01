@@ -1,8 +1,9 @@
 import Navi from "@navi/navi";
 import UINode from "@navi/node";
 import { Tweens } from "@navi/tween";
-import { auto, px } from "@navi/units";
-import { UI_THEME } from "../../content/ui";
+import { auto, pw, px } from "@navi/units";
+import { COLOR } from "@axiom/color";
+import { UI_SHEET, UI_THEME } from "../../content/ui";
 import {
   BUILD_CATEGORIES,
   BUILD_ELEMENTS,
@@ -14,16 +15,32 @@ import {
 } from "../../content/build";
 import type BuildMode from "../../systems/mine/buildMode";
 import type { ResourceCost, ResourcesID } from "../../content/resources";
-import { buttonProps, UIButton } from "../elements/button";
-import { column } from "../elements/column";
+import { button, buttonProps, runClicked, UIButton } from "../elements/button";
 import { cost, costEntries } from "../elements/cost";
-import { gridCells } from "../elements/grid";
-import { row } from "../elements/row";
-import { button, runClicked } from "../elements/button";
-import { slot } from "../elements/slot";
-import { tabs } from "../elements/tabs";
-import { text } from "../elements/text";
 import { panelStyle } from "../elements/panel";
+import { row } from "../elements/row";
+import { text } from "../elements/text";
+import { tooltip } from "../elements/tooltip";
+
+const BUILD_MENU = {
+  bottomMargin: 10,
+  width: 720,
+  panelPadding: { top: 10, right: 14, bottom: 10, left: 14 },
+  panelGap: 7,
+  cardWidth: 132,
+  cardHeight: 54,
+  cardPadding: { top: 8, right: 12, bottom: 8, left: 12 },
+  cardGap: 6,
+  cardTitleSize: 16,
+  cardSubSize: 12,
+  selectedOutline: 2,
+  dividerHeight: 4,
+  separatorWidth: 2,
+  separatorHeight: 18,
+  hamburgerSize: 26,
+  hamburgerBarWidth: 12,
+  hamburgerBarGap: 3,
+};
 
 const LAYER_TITLES: Record<BuildLayer, string> = {
   main: "Main",
@@ -31,84 +48,93 @@ const LAYER_TITLES: Record<BuildLayer, string> = {
 };
 
 export default class BuildMenu {
-  private readonly toggleButton: UIButton;
+  private readonly expandButton: UIButton;
   private readonly panel: UINode;
   private readonly layers: UINode;
   private readonly categories: UINode;
   private readonly elements: UINode;
-  private readonly selection: UINode;
   private isOpen = true;
   // Navi applies appends at the frame's end, so a second clear in the same frame misses the first
   // build: asked for any number of times, built once in update
-  private selectionDirty = false;
+  private elementsDirty = false;
 
   constructor(
     private readonly buildMode: BuildMode,
     private readonly missing: (cost: ResourceCost) => [ResourcesID, number][],
   ) {
-    this.toggleButton = this.createToggleButton();
-    Navi.append(this.toggleButton);
-    this.toggleButton.setActive(false);
+    this.expandButton = this.createExpandButton();
+    Navi.append(this.expandButton);
+    this.expandButton.setActive(false);
+
     this.panel = Navi.append(this.createPanel());
     this.panel.setActive(false);
-    this.layers = column(this.panel);
-    const tools = row(this.panel, { fit: true });
-    button(tools, () => (this.buildMode.removing ? "Stop removing" : "Remove"), () => this.buildMode.toggleRemoving());
-    const body = Navi.append(this.createStack("row"), this.panel);
-    this.categories = Navi.append(this.createStack("col"), body);
-    this.elements = Navi.append(this.createGridHolder(), body);
-    this.selection = Navi.append(this.createStack("col"), this.panel);
+
+    const header = row(this.panel, { align: "between", gap: 10 });
+    const nav = row(header, { fit: true, gap: 6 });
+    this.layers = row(nav, { fit: true, gap: 4 });
+    this.addSeparator(nav);
+    this.categories = row(nav, { fit: true, gap: 4 });
+
+    const tools = row(header, { fit: true, gap: 4 });
+    const removeButton = button(tools, "Remove", () => this.buildMode.toggleRemoving(), {
+      selected: () => this.buildMode.removing,
+      sprite: "dark",
+      compact: true,
+      tag: "build:remove",
+    });
+    tooltip(removeButton, "Click a structure or drag over rails to remove");
+    const collapseButton = this.createHamburgerButton("Hide build menu");
+    Navi.append(collapseButton, tools);
+
+    this.addRule(this.panel, UI_SHEET.dividerRedThin, BUILD_MENU.dividerHeight);
+
+    this.elements = Navi.append(
+      new UINode({
+        size: { width: pw(100), height: px(BUILD_MENU.cardHeight) },
+        style: {
+          backgroundColor: UI_THEME.colors.transparent,
+          layout: "stack",
+          direction: "row",
+          alignCross: "center",
+          gap: BUILD_MENU.cardGap,
+        },
+      }),
+      this.panel,
+    );
+
     this.showLayers();
     this.showCategories();
-    this.showElements();
-    this.showSelected();
+    this.buildElements();
   }
 
   public showSelected() {
-    this.selectionDirty = true;
+    this.elementsDirty = true;
   }
 
-  private buildSelected() {
-    this.selectionDirty = false;
-    Navi.clear(this.selection);
-    if (this.buildMode.removing) {
-      text(this.selection, "Removing");
-      text(this.selection, "Click a structure, drag over rails and joints", { color: UI_THEME.colors.muted });
-      return;
-    }
-    const element = this.buildMode.selected;
-    if (element === undefined) {
-      text(this.selection, "Pick something to build", { color: UI_THEME.colors.muted });
-      return;
-    }
-    const data = BUILD_ELEMENTS[element];
-    text(this.selection, data.title);
-    const price = this.buildMode.costOf(element);
-    cost(this.selection, costEntries(price, this.missing(price)));
-    if (data.tool.hint) text(this.selection, data.tool.hint, { color: UI_THEME.colors.muted });
+  public showElements() {
+    this.elementsDirty = true;
   }
 
   public update() {
-    if (this.selectionDirty) this.buildSelected();
-    runClicked(this.toggleButton, this.panel);
+    if (this.elementsDirty) this.buildElements();
+    runClicked(this.expandButton, this.panel);
   }
 
   public show() {
     this.isOpen = true;
     this.panel.stopAllTweens();
     // a finished slide-out keeps its last offset, behind the edge
-    this.panel.motion.offset.x = 0;
-    this.toggleButton.setActive(true);
+    this.panel.motion.offset.y = 0;
+    this.expandButton.setActive(false);
     this.panel.setActive(true);
     // the headquarters' level or unlocked plans may have changed since the last time
     this.showCategories();
     this.showElements();
-    this.showSelected();
   }
 
   public hide() {
     this.panel.stopAllTweens();
-    this.toggleButton.setActive(false);
+    this.expandButton.setActive(false);
     this.panel.setActive(false);
   }
 
@@ -116,13 +142,21 @@ export default class BuildMenu {
     this.isOpen = !this.isOpen;
     const panel = this.panel;
     const box = panel.pixelBox;
-    const hidden = { x: -(box.x + box.w), y: 0 };
+    const hidden = { x: 0, y: box.h + BUILD_MENU.bottomMargin + 16 };
     const ms = UI_THEME.buildMenu.slideMs;
     panel.stopAllTweens();
     if (this.isOpen) {
+      this.expandButton.setActive(false);
       panel.setActive(true);
       panel.play(Tweens.slideIn(hidden, ms));
-    } else panel.play(Tweens.slideOut(hidden, ms, undefined, () => panel.setActive(false)));
+    } else {
+      panel.play(
+        Tweens.slideOut(hidden, ms, undefined, () => {
+          panel.setActive(false);
+          this.expandButton.setActive(true);
+        }),
+      );
+    }
   }
 
   private pickLayer(layer: BuildLayer) {
@@ -132,14 +166,15 @@ export default class BuildMenu {
     this.showElements();
   }
 
-  // the tabs mark the picked one when built, so they are built again on a pick
   private showLayers() {
     Navi.clear(this.layers);
-    const items = (Object.keys(LAYER_TITLES) as BuildLayer[]).map((layer) => ({
-      id: layer,
-      title: LAYER_TITLES[layer],
-    }));
-    tabs(this.layers, items, this.buildMode.layer, (layer) => this.pickLayer(layer));
+    for (const layer of Object.keys(LAYER_TITLES) as BuildLayer[]) {
+      button(this.layers, LAYER_TITLES[layer], () => this.pickLayer(layer), {
+        selected: this.buildMode.layer === layer,
+        sprite: "dark",
+        compact: true,
+      });
+    }
   }
 
   public showCategories() {
@@ -147,104 +182,175 @@ export default class BuildMenu {
     for (const category of categoriesOf(this.buildMode.layer)) {
       const data = BUILD_CATEGORIES[category];
       const lacking = this.buildMode.missingForCategory(category);
-      slot(this.categories, {
-        label: data.short,
-        tooltip: lacking.length > 0 ? `${data.title} · ${lacking.join(", ")}` : data.title,
-        tag: `build:category:${BuildCategoryID[category]}`,
-        locked: this.buildMode.isCategoryLocked(category),
-        selected: () => this.buildMode.category === category,
-        click: () => {
+      const locked = this.buildMode.isCategoryLocked(category);
+      const node = button(
+        this.categories,
+        data.title,
+        () => {
           this.buildMode.pickCategory(category);
           this.showElements();
         },
-      });
+        {
+          selected: () => !this.buildMode.removing && this.buildMode.category === category,
+          disabled: locked,
+          sprite: "dark",
+          compact: true,
+          tag: `build:category:${BuildCategoryID[category]}`,
+        },
+      );
+      if (lacking.length > 0) tooltip(node, lacking.join(", "));
     }
   }
 
-  public showElements() {
+  private buildElements() {
+    this.elementsDirty = false;
     Navi.clear(this.elements);
     const category = this.buildMode.category;
     if (category === undefined) {
-      text(this.elements, "Nothing here yet", { color: UI_THEME.colors.muted });
+      text(this.elements, "Nothing here yet", { color: UI_THEME.colors.muted, size: BUILD_MENU.cardSubSize });
+      Navi.markLayoutDirty();
       return;
     }
-    const cells = gridCells(this.elements);
-    for (const element of elementsOf(category)) {
-      const data = BUILD_ELEMENTS[element];
-      const lacking = this.buildMode.missingFor(element);
-      slot(cells, {
-        label: data.short,
-        tooltip: lacking.length > 0 ? `${data.title} · ${lacking.join(", ")}` : data.title,
-        tag: `build:element:${BuildElementID[element]}`,
-        locked: this.buildMode.isLocked(element),
-        selected: () => this.buildMode.selected === element,
-        click: () => this.buildMode.pick(element),
-      });
-    }
+    for (const element of elementsOf(category)) this.addElementCard(element);
+    Navi.markLayoutDirty();
   }
 
-  private createToggleButton() {
-    const look = UI_THEME.buildMenu;
-    const props = buttonProps({});
-    props.position = { x: px(UI_THEME.spacing.screenMargin), y: px(look.top) };
-    props.size = { width: px(look.button), height: px(look.button) };
+  private addElementCard(element: BuildElementID) {
+    const data = BUILD_ELEMENTS[element];
+    const locked = this.buildMode.isLocked(element);
+    const lacking = this.buildMode.missingFor(element);
+    const selected = !this.buildMode.removing && this.buildMode.selected === element;
+    const sheet = locked ? UI_SHEET.btnDisabled : UI_SHEET.btnPaper;
+
+    const card = new UIButton(() => this.buildMode.pick(element), {
+      size: { width: px(BUILD_MENU.cardWidth), height: px(BUILD_MENU.cardHeight) },
+      input: locked ? "disabled" : "absorb",
+      style: {
+        backgroundColor: selected ? UI_THEME.paper.hoverTint : COLOR.WHITE,
+        backgroundImage: UI_SHEET.image,
+        backgroundImageCrop: sheet.crop,
+        backgroundImageSlice: sheet.slice,
+        outline: selected
+          ? { width: BUILD_MENU.selectedOutline, color: UI_THEME.colors.selected }
+          : undefined,
+        padding: BUILD_MENU.cardPadding,
+        transitionMs: UI_THEME.motion.hoverMs,
+        layout: "stack",
+        direction: "col",
+        alignMain: "center",
+        alignCross: "start",
+        gap: 2,
+      },
+      states: {
+        hovered: { backgroundColor: UI_THEME.paper.hoverTint },
+        pressed: { backgroundColor: UI_THEME.paper.pressTint, transitionMs: 0 },
+        disabled: { backgroundColor: COLOR.WHITE },
+      },
+    });
+    card.tags.add(`build:element:${BuildElementID[element]}`);
+    Navi.append(card, this.elements);
+
+    let titleColor = UI_THEME.paper.ink;
+    if (locked) titleColor = UI_THEME.paper.inkDisabled;
+    else if (selected) titleColor = UI_THEME.paper.inkRed;
+
+    text(card, data.title, {
+      color: titleColor,
+      size: BUILD_MENU.cardTitleSize,
+      font: UI_THEME.font.display,
+    });
+
+    if (locked) {
+      text(card, "Locked", { color: UI_THEME.paper.inkDisabled, size: BUILD_MENU.cardSubSize });
+      if (lacking.length > 0) tooltip(card, lacking.join(", "));
+      return;
+    }
+
+    const price = this.buildMode.costOf(element);
+    const entries = costEntries(price, this.missing(price));
+    if (entries.length === 0) {
+      text(card, "Free", { color: UI_THEME.paper.inkMuted, size: BUILD_MENU.cardSubSize });
+    } else {
+      cost(card, entries, true);
+    }
+    if (data.tool.hint) tooltip(card, data.tool.hint);
+  }
+
+  private createExpandButton() {
+    const node = this.createHamburgerButton("Show build menu");
+    node.position = { x: px(0), y: px(BUILD_MENU.bottomMargin) };
+    node.style.anchorX = "center";
+    node.style.anchorY = "end";
+    return node;
+  }
+
+  private createHamburgerButton(tip: string) {
+    const props = buttonProps({ sprite: "dark" });
+    props.size = { width: px(BUILD_MENU.hamburgerSize), height: px(BUILD_MENU.hamburgerSize) };
     props.style = {
       ...props.style,
       direction: "col",
       alignMain: "center",
-      gap: look.bars.gap,
+      alignCross: "center",
+      gap: BUILD_MENU.hamburgerBarGap,
       padding: { top: 0, right: 0, bottom: 0, left: 0 },
     };
     const node = new UIButton(() => this.toggle(), props);
     for (let bar = 0; bar < 3; bar++) {
       Navi.append(
         new UINode({
-          size: { width: px(look.bars.width), height: px(look.bars.height) },
+          size: { width: px(BUILD_MENU.hamburgerBarWidth), height: px(UI_THEME.buildMenu.bars.height) },
           input: "none",
           style: { backgroundColor: UI_THEME.paper.inkCream },
         }),
         node,
       );
     }
+    tooltip(node, tip);
     return node;
   }
 
   private createPanel() {
-    const look = UI_THEME.buildMenu;
     return new UINode({
-      position: {
-        x: px(UI_THEME.spacing.screenMargin),
-        y: px(look.top + look.button + look.panelGap),
-      },
-      size: { width: auto(), height: auto() },
+      position: { x: px(0), y: px(BUILD_MENU.bottomMargin) },
+      size: { width: px(BUILD_MENU.width), height: auto() },
       style: {
+        anchorX: "center",
+        anchorY: "end",
         ...panelStyle("window"),
+        padding: BUILD_MENU.panelPadding,
         layout: "stack",
         direction: "col",
-        gap: UI_THEME.spacing.windowGap,
+        alignCross: "stretch",
+        gap: BUILD_MENU.panelGap,
       },
     });
   }
 
-  private createStack(direction: "row" | "col") {
-    return new UINode({
-      size: { width: auto(), height: auto() },
-      style: {
-        backgroundColor: UI_THEME.colors.transparent,
-        layout: "stack",
-        direction: direction,
-        alignCross: "start",
-        gap: UI_THEME.spacing.gap,
-      },
-    });
+  private addSeparator(parent: UINode) {
+    Navi.append(
+      new UINode({
+        size: { width: px(BUILD_MENU.separatorWidth), height: px(BUILD_MENU.separatorHeight) },
+        input: "none",
+        style: { backgroundColor: UI_THEME.paper.inkMuted },
+      }),
+      parent,
+    );
   }
 
-  private createGridHolder() {
-    const columns = UI_THEME.grid.columns;
-    const width = columns * UI_THEME.slot.size + (columns - 1) * UI_THEME.spacing.gap;
-    return new UINode({
-      size: { width: px(width), height: auto() },
-      style: { backgroundColor: UI_THEME.colors.transparent },
-    });
+  private addRule(parent: UINode, rule: { crop: Crop; slice: { top: number; right: number; bottom: number; left: number } }, height: number) {
+    Navi.append(
+      new UINode({
+        size: { width: pw(100), height: px(height) },
+        input: "none",
+        style: {
+          backgroundColor: COLOR.WHITE,
+          backgroundImage: UI_SHEET.image,
+          backgroundImageCrop: rule.crop,
+          backgroundImageSlice: rule.slice,
+        },
+      }),
+      parent,
+    );
   }
 }

@@ -1,7 +1,7 @@
 import Navi from "@navi/navi";
 import UINode, { NodeProps } from "@navi/node";
 import UIScrollBar from "@navi/elements/scrollbar";
-import { ph, pw, px } from "@navi/units";
+import { ph, pw, px, UnitSize2D } from "@navi/units";
 import InputManager from "@engine/inputManager";
 import AxiomMath from "@axiom/math";
 import { COLOR } from "@axiom/color";
@@ -90,11 +90,17 @@ export function scrollList(parent: UINode, options: ScrollListOptions) {
     scrollHost,
   );
   list.scrollOffset.y = options.offset ?? 0;
+  scrollBar(body, list, { width: px(barWidth), height: px(options.height) }, isPaper);
+  return list;
+}
+
+export function scrollBar(parent: UINode, list: UINode, size: UnitSize2D, isPaper = true) {
+  const colors = UI_THEME.colors;
   const track = UI_SHEET.scrollTrack;
   const thumb = UI_SHEET.scrollThumb;
-  Navi.append(
+  return Navi.append(
     new UIScrollBar(list, "y", {
-      size: { width: px(barWidth), height: px(options.height) },
+      size,
       style: isPaper
         ? {
             backgroundColor: COLOR.WHITE,
@@ -124,7 +130,6 @@ export function scrollList(parent: UINode, options: ScrollListOptions) {
         },
       },
     }),
-    body,
+    parent,
   );
-  return list;
 }

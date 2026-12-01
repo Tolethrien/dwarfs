@@ -34,8 +34,8 @@ export interface HeadquartersActions {
   shipDaily: () => number;
   shipReserve: () => number;
   shippable: () => number;
-  changeShipDaily: (step: -1 | 1) => void;
-  changeShipReserve: (step: -1 | 1) => void;
+  changeShipDaily: (step: number) => void;
+  changeShipReserve: (step: number) => void;
 }
 
 export default class HeadquartersUI {

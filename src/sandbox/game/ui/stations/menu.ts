@@ -10,7 +10,8 @@ import Shift from "../../components/dwarfs/shift";
 import Traits from "../../components/dwarfs/traits";
 import { MAIN_TRAITS, MainTraitsID } from "../../content/traits";
 import { SPECIAL_BEERS, type SpecialBeerID } from "../../content/beers";
-import type { ResourceCost, ResourcesID } from "../../content/resources";
+import type { LaunchItemID } from "../../content/items";
+import { RESOURCES, type ResourceCost, type ResourcesID } from "../../content/resources";
 import { UI_THEME } from "../../content/ui";
 import { CALENDAR } from "../../systems/core/calendar";
 import type { DwarfState } from "../../systems/dwarfs/roster";
@@ -43,14 +44,19 @@ export interface StationMenuActions {
   stateOf: (dwarf: Dwarf) => DwarfState;
   canShoot: (station: Station) => boolean;
   shoot: (station: Station) => void;
+  items: (station: Station) => LaunchItemID[];
+  itemCount: (item: LaunchItemID) => number;
+  shootItem: (station: Station, item: LaunchItemID) => void;
   recall: (station: Station, working: boolean) => void;
   inTavern: () => Dwarf[];
+  hasBrewery: () => boolean;
   // temporary, for testing: says itself why not
   sendNow: (dwarf: Dwarf, hours: number, beer: SpecialBeerID | undefined, station: Station) => void;
 }
 
 const MENU = {
   width: 400,
+  top: 180,
   ordered: { look: 32, name: 112, state: 156, listHeight: 135 },
   nameLength: 24,
 };
@@ -68,10 +74,14 @@ export default class StationMenuUI {
     kind: "docked",
     slot: "center",
     width: MENU.width,
+    top: MENU.top,
     title: () => this.station?.name ?? "",
     paper: true,
     closeOnMove: closeOnCameraMove(),
-    onClose: () => (this.station = undefined),
+    onClose: () => {
+      this.station = undefined;
+      this.shownItems = [];
+    },
   });
   private station: Station | undefined;
   private main = MainTraitsID.intern;
@@ -84,6 +94,9 @@ export default class StationMenuUI {
   declare private orderButton: UIButton;
   declare private unconnected: UINode;
   declare private list: UITable;
+  declare private itemsSection: UINode;
+  declare private itemsGrid: UINode;
+  private shownItems: LaunchItemID[] = [];
   private shownWage = "";
   private shownOrdered: Dwarf[] = [];
   // the debug pick: the dropdown reads this list on every opening, refilled in place
@@ -97,10 +110,11 @@ export default class StationMenuUI {
     const station = this.station;
     if (station) {
       this.shootButton.input = this.actions.canShoot(station) ? "absorb" : "disabled";
+      this.showItems(station);
       const connected = this.actions.connected(station);
       this.orderButton.input = connected ? "absorb" : "disabled";
       this.unconnected.setActive(!connected);
-      this.showWage();
+      this.showWage(station);
       this.showOrdered(station);
       this.showTavern();
     }
@@ -111,6 +125,10 @@ export default class StationMenuUI {
     if (this.station === station && this.window.isOpen) return;
     this.window.close();
     this.station = station;
+    if (this.actions.freeCount(this.main) === 0) {
+      const available = this.actions.classes().find((main) => this.actions.freeCount(main) > 0);
+      if (available !== undefined) this.main = available;
+    }
     this.build(this.window.open(), station);
   }
 
@@ -130,7 +148,7 @@ export default class StationMenuUI {
     const paper = UI_THEME.paper;
     text(content, () => `Haul: ${this.actions.haul(station)}`, { color: paper.inkRed });
     const order = header(content, "Order", true);
-    this.unconnected = text(order, "Not connected to the shaft, nobody can be sent here", {
+    this.unconnected = text(order, "No working route from the tavern, nobody can be sent here", {
       color: paper.inkRed,
     });
     this.unconnected.setActive(!this.actions.connected(station));
@@ -139,34 +157,48 @@ export default class StationMenuUI {
     stepper(
       order,
       "Shift",
-      () => `${this.hours} h`,
+      () => `${this.shiftHours(station)} h`,
       (step) => {
+        if (station.isLauncher) return;
         this.hours = AxiomMath.clamp(this.hours + step, STATION.shift.min, STATION.shift.max);
       },
-      { plusTag: "station:shiftPlus", paper: true },
+      { plusTag: "station:shiftPlus", paper: true, disabled: station.isLauncher },
     );
-    const beer = row(order, { align: "between" });
-    text(beer, "Beer", { color: paper.ink });
-    dropdown(beer, BEERS, this.beer, (id) => (this.beer = id), { paper: true });
+    if (this.actions.hasBrewery()) {
+      const beer = row(order, { align: "between" });
+      text(beer, "Beer", { color: paper.ink });
+      dropdown(beer, BEERS, this.beer, (id) => (this.beer = id), { paper: true });
+    }
     const actions = row(order, { align: "between" });
     this.wage = row(actions, { fit: true });
     this.wage.tags.add("station:wage");
     this.shownWage = "";
-    this.showWage();
+    this.showWage(station);
     const buttons = row(actions, { fit: true });
-    this.orderButton = button(buttons, "Order", () => this.actions.order(this.main, this.hours, this.beer, station), {
-      tag: "station:order",
-      sprite: "dark",
-    });
+    this.orderButton = button(
+      buttons,
+      "Order",
+      () => this.actions.order(this.main, this.shiftHours(station), this.selectedBeer(), station),
+      {
+        tag: "station:order",
+        sprite: "dark",
+      },
+    );
     this.shootButton = button(buttons, "Shoot", () => this.actions.shoot(station), {
       tag: "station:shoot",
       sprite: "dark",
     });
     this.addSendNow(order, station);
 
+    this.itemsSection = header(content, "Items", true);
+    this.itemsGrid = gridCells(this.itemsSection);
+    this.shownItems = [];
+    this.fillItems(station, this.actions.items(station));
+
+    const limit = station.isLauncher ? STATION.launcherLimit : STATION.manualLimit;
     const ordered = header(
       content,
-      () => `Ordered ${this.actions.assigned(station).length}/${STATION.manualLimit}`,
+      () => `Ordered ${this.actions.assigned(station).length}/${limit}`,
       true,
     );
     const columns = MENU.ordered;
@@ -198,7 +230,7 @@ export default class StationMenuUI {
       pick,
       "Send now",
       () => {
-        if (this.picked) this.actions.sendNow(this.picked, this.hours, this.beer, station);
+        if (this.picked) this.actions.sendNow(this.picked, this.shiftHours(station), this.selectedBeer(), station);
       },
       { sprite: "dark" },
     );
@@ -243,6 +275,29 @@ export default class StationMenuUI {
     );
   }
 
+  private showItems(station: Station) {
+    const items = this.actions.items(station);
+    const same =
+      items.length === this.shownItems.length &&
+      items.every((item, index) => item === this.shownItems[index]);
+    if (!same) this.fillItems(station, items);
+  }
+
+  private fillItems(station: Station, items: LaunchItemID[]) {
+    this.shownItems = items;
+    this.itemsSection.setActive(items.length > 0);
+    Navi.clear(this.itemsGrid);
+    for (const item of items) {
+      button(
+        this.itemsGrid,
+        () => `${RESOURCES[item].name} (${this.actions.itemCount(item)})`,
+        () => this.actions.shootItem(station, item),
+        { sprite: "dark" },
+      );
+    }
+    Navi.markLayoutDirty();
+  }
+
   private showClasses() {
     Navi.clear(this.classes);
     for (const main of this.actions.classes())
@@ -257,8 +312,16 @@ export default class StationMenuUI {
       );
   }
 
-  private showWage() {
-    const wage = this.actions.wage(this.main, this.hours);
+  private shiftHours(station: Station) {
+    return station.isLauncher ? STATION.launcherShift : this.hours;
+  }
+
+  private selectedBeer() {
+    return this.actions.hasBrewery() ? this.beer : undefined;
+  }
+
+  private showWage(station: Station) {
+    const wage = this.actions.wage(this.main, this.shiftHours(station));
     const lacking = wage ? this.actions.lacking(wage) : [];
     const shown = JSON.stringify([wage, lacking]);
     if (shown === this.shownWage) return;

@@ -4,7 +4,7 @@ export const SURFACE = {
   height: 1500,
   color: [22, 21, 23, 255] as RGBA,
   // the floor strip's road, in pixels over the mine's top: the surface's buildings stand on it
-  ground: 64,
+  ground: 96,
   ceiling: { width: 2172, height: 340 },
   floor: { width: 2172, height: 260 },
   // the hall's own light: dim and cool over all of it, warm around the shaft's mouth

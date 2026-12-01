@@ -52,6 +52,7 @@ export default class Dwarf extends PragmaActor {
       main: props.mainTrait,
       foreman: props.rank === DwarfRank.foreman,
       traits: [],
+      events: props.events,
     });
     this.addComponent(Drinker);
     if (props.rank === DwarfRank.foreman) this.addComponent(Equipment);

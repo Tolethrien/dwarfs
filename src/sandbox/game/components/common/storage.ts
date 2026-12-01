@@ -1,15 +1,19 @@
 import PragmaComponent from "@pragma/component";
 import type { Signal } from "@axiom/events";
 import { debug } from "@debug";
-import { formatAmount, RESOURCES, type ResourceCost, type ResourcesID } from "../../content/resources";
+import { formatAmount, RESOURCES, ResourcesID, type ResourceCost } from "../../content/resources";
 import { CAMP_STORE } from "../../sceneData";
 import GameEvents from "../../systems/core/gameEvents";
 
-// start: what the camp's store begins with, none of the rest (the intro's grant comes on top);
+// start: what the camp's store begins with, none of the rest;
 // precision: amounts and costs are kept to a tenth, so float noise (23.9999 L) never blocks a payment
 export const STORAGE = {
   precision: 10,
-  start: {} as ResourceCost,
+  start: {
+    [ResourcesID.beer]: 700,
+    [ResourcesID.stone]: 170,
+    [ResourcesID.wood]: 50,
+  } as ResourceCost,
 };
 
 export interface ResourceChange {

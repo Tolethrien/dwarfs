@@ -1,3 +1,5 @@
+import type Condition from "../conditions/condition";
+import { hasPlan } from "../conditions/hasPlan";
 import { BASE_GEAR, BaseGearID } from "./gear";
 import type PlayerStats from "../systems/core/playerStats";
 import type Workforce from "../systems/dwarfs/workforce";
@@ -22,8 +24,9 @@ export const AGH_CATEGORIES: Record<AghCategoryID, AghCategoryData> = {
 export const AGH_CATEGORY_IDS = Object.keys(AGH_CATEGORIES).map(Number) as AghCategoryID[];
 
 export enum AghUpgradeID {
-  miningGear,
+  miner,
   pyro,
+  miningGear,
   railway,
   metalPalisade,
 }
@@ -41,6 +44,7 @@ export interface AghUpgradeLevel {
 
 export interface AghUpgradeData {
   category: AghCategoryID;
+  requires?: Condition;
   levels: AghUpgradeLevel[];
 }
 
@@ -57,12 +61,17 @@ function gearLevel(gear: BaseGearID, level: number, title: string): AghUpgradeLe
 }
 
 export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
-  [AghUpgradeID.miningGear]: {
+  [AghUpgradeID.miner]: {
     category: AghCategoryID.roster,
     levels: [
-      gearLevel(BaseGearID.mining, 1, "Mining Gear I"),
-      gearLevel(BaseGearID.mining, 2, "Mining Gear II"),
-      gearLevel(BaseGearID.mining, 3, "Mining Gear III"),
+      {
+        title: "Miner",
+        description: "Miners start showing up among the tavern's applications.",
+        apply: (ctx) => {
+          ctx.playerStats.unlock("miner");
+          ctx.workforce.touch();
+        },
+      },
     ],
   },
   [AghUpgradeID.pyro]: {
@@ -78,18 +87,27 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       },
     ],
   },
+  [AghUpgradeID.miningGear]: {
+    category: AghCategoryID.roster,
+    levels: [
+      gearLevel(BaseGearID.mining, 1, "Mining Gear I"),
+      gearLevel(BaseGearID.mining, 2, "Mining Gear II"),
+      gearLevel(BaseGearID.mining, 3, "Mining Gear III"),
+    ],
+  },
   [AghUpgradeID.railway]: {
     category: AghCategoryID.transport,
     levels: [
       {
-        title: "Railway",
-        description: "Unlocks the Transport build category with stations, rails and shaft joints.",
-        apply: (ctx) => ctx.playerStats.unlock("railway"),
+        title: "Mining Stations",
+        description: "Unlocks side mining stations in the Transport build category.",
+        apply: (ctx) => ctx.playerStats.unlock("station"),
       },
     ],
   },
   [AghUpgradeID.metalPalisade]: {
     category: AghCategoryID.buildings,
+    requires: hasPlan("palisade", "Requires wooden palisade plans"),
     levels: [
       {
         title: "Reinforced Palisade",

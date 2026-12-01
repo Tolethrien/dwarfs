@@ -11,6 +11,7 @@ import Launcher from "./launcher";
 
 interface StationLookProps {
   name: () => string;
+  connectors?: boolean;
 }
 
 export default class StationLook extends PragmaComponent {
@@ -31,33 +32,37 @@ export default class StationLook extends PragmaComponent {
     const tile = this.tile;
     const plan = StructurePlan.flat(STRUCTURES.plan.line * tile);
     const look = STRUCTURES.station.look;
+    const launcher = this.getSibling(Launcher);
+    assert(launcher !== undefined, `StationLook needs Launcher on actor: ${this.actor.ID.description}`);
+    const body = launcher.tiles;
     const center = this.actor.transform.getPosition();
-    const top = center.y - (look.body.height * tile) / 2;
-    const bottom = center.y + (look.body.height * tile) / 2;
+    const top = center.y - (body.h * tile) / 2;
+    const bottom = center.y + (body.h * tile) / 2;
+    const deckWidth = this.props.connectors === false ? body.w : body.w + 1;
     Draw.rect({
       ...plan,
-      position: { x: center.x - (look.body.width * tile) / 2, y: top, z: SORT_ORDER.buildings },
-      size: { width: look.body.width * tile, height: look.body.height * tile },
+      position: { x: center.x - (body.w * tile) / 2, y: top, z: SORT_ORDER.buildings },
+      size: { width: body.w * tile, height: body.h * tile },
       color: look.body.color,
     });
     Draw.rect({
       ...plan,
       position: {
-        x: center.x - (look.deck.width * tile) / 2,
+        x: center.x - (deckWidth * tile) / 2,
         y: bottom - look.deck.height * tile,
         z: SORT_ORDER.buildings,
       },
-      size: { width: look.deck.width * tile, height: look.deck.height * tile },
+      size: { width: deckWidth * tile, height: look.deck.height * tile },
       color: look.deck.color,
     });
-    const launcher = this.getSibling(Launcher);
-    assert(launcher !== undefined, `StationLook needs Launcher on actor: ${this.actor.ID.description}`);
-    for (const at of stationConnectors(launcher.tiles))
-      drawRail({ x: at.x, y: at.y + 1 }, { x: at.x + 1, y: at.y + 1 }, tile);
+    if (this.props.connectors !== false) {
+      for (const at of stationConnectors(body))
+        drawRail({ x: at.x, y: at.y + 1 }, { x: at.x + 1, y: at.y + 1 }, tile);
+    }
     const text = look.text;
     Draw.text({
       position: {
-        x: center.x - (look.body.width * tile) / 2,
+        x: center.x - (body.w * tile) / 2,
         y: top - (text.size + text.gap) * tile,
         z: SORT_ORDER.buildings,
       },

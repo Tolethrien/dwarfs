@@ -1,4 +1,4 @@
-import { BlocksID } from "../content/blocks";
+import { BLOCKS, BlocksID } from "../content/blocks";
 import { BackgroundsID } from "../content/backgrounds";
 import { BiomesID } from "../content/biomes";
 import type { DecoLayer, DecosID, DecoSupport } from "../content/decorations";
@@ -39,6 +39,8 @@ export default class World {
   readonly biomes: Uint16Array;
   readonly biomeAreas: BiomeArea[] = [{ biome: BiomesID.none }];
   readonly damage = new Map<number, number>();
+  readonly locked = new Set<number>();
+  readonly campWall: number[] = [];
   readonly decos = new Map<number, DecoPlacement[]>();
   readonly discovered: Uint8Array;
   readonly fogSize: Size2D;
@@ -90,6 +92,20 @@ export default class World {
     if (index === -1) return;
     this.solid[index] = packTile(type, look);
     this.damage.delete(index);
+    if (!BLOCKS[type].solid) this.locked.delete(index);
+  }
+
+  isLocked(gx: number, gy: number) {
+    const index = this.tileIndex(gx, gy);
+    if (index === -1) return false;
+    return this.locked.has(index);
+  }
+
+  setLocked(gx: number, gy: number, locked: boolean) {
+    const index = this.tileIndex(gx, gy);
+    if (index === -1) return;
+    if (locked) this.locked.add(index);
+    else this.locked.delete(index);
   }
 
   getBackground(gx: number, gy: number): BackgroundsID {
@@ -188,6 +204,10 @@ export default class World {
     const index = this.tileIndex(gx, gy);
     if (index === -1) return 0;
     return this.biomes[index];
+  }
+
+  getBiome(gx: number, gy: number): BiomesID {
+    return this.biomeAreas[this.getBiomeArea(gx, gy)].biome;
   }
 
   getDamage(gx: number, gy: number) {

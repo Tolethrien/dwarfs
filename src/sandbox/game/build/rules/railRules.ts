@@ -1,8 +1,10 @@
 import { BLOCKS, BlocksID } from "../../content/blocks";
-import Rails from "../../systems/mine/rails";
-import Stations from "../../systems/mine/stations";
 import { RAILS, railEnd, railPoint, railTile, railTiles, type RailSegment } from "../../world/railShape";
-import type { BuildRule, Placement } from "../build";
+import type { BuildContext, BuildRule, Placement } from "../build";
+
+function allRailAnchors(ctx: BuildContext) {
+  return [...ctx.stations.railAnchors, ...ctx.buildings.railAnchors];
+}
 
 export interface RailPlacement extends Placement {
   readonly segment: RailSegment;
@@ -11,10 +13,9 @@ export interface RailPlacement extends Placement {
 export function railAnchored(): BuildRule<RailPlacement> {
   return {
     check(placement, ctx) {
-      const rails = ctx.scene.getSystem(Rails);
-      const anchors = ctx.scene.getSystem(Stations).railAnchors;
-      if (rails.arms(placement.segment.from, anchors) === 0)
-        return { reason: "Start at a station's connector or a rail", tiles: [] };
+      const anchors = allRailAnchors(ctx);
+      if (ctx.rails.arms(placement.segment.from, anchors) === 0)
+        return { reason: "Start at a connector or a rail", tiles: [] };
       return undefined;
     },
   };
@@ -23,8 +24,8 @@ export function railAnchored(): BuildRule<RailPlacement> {
 export function railClearance(): BuildRule<RailPlacement> {
   return {
     check(placement, ctx) {
-      const rails = ctx.scene.getSystem(Rails);
-      const anchors = ctx.scene.getSystem(Stations).railAnchors;
+      const rails = ctx.rails;
+      const anchors = allRailAnchors(ctx);
       const segment = placement.segment;
       const tiles = railTiles(segment);
       const end = railEnd(segment);
@@ -79,8 +80,8 @@ export function railClearance(): BuildRule<RailPlacement> {
 export function railBranching(): BuildRule<RailPlacement> {
   return {
     check(placement, ctx) {
-      const rails = ctx.scene.getSystem(Rails);
-      const anchors = ctx.scene.getSystem(Stations).railAnchors;
+      const rails = ctx.rails;
+      const anchors = allRailAnchors(ctx);
       const segment = placement.segment;
       const tiles = railTiles(segment);
       const end = railEnd(segment);

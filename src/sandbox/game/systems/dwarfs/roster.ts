@@ -1,4 +1,5 @@
 import PragmaSystem from "@pragma/system";
+import type { Signal } from "@axiom/events";
 import AxiomMath from "@axiom/math";
 import { assert } from "@axiom/utils";
 import DwarfCardUI from "../../ui/dwarfCard";
@@ -9,13 +10,17 @@ import Shift from "../../components/dwarfs/shift";
 import Traits from "../../components/dwarfs/traits";
 import type Station from "../../actors/station";
 import { DwarfRank, getRandomDwarfLook, getRandomDwarfName } from "../../content/dwarfs";
-import { MAIN_TRAIT_IDS, MAIN_TRAITS, TraitsID, type MainTraitsID } from "../../content/traits";
+import { MAIN_TRAIT_IDS, MAIN_TRAITS, MainTraitsID, TraitsID } from "../../content/traits";
 import Buffs from "./buffs";
 import Workforce from "./workforce";
 import GameEvents from "../core/gameEvents";
 import PlayerStats from "../core/playerStats";
 
-const ROSTER = { startWorkers: 0 };
+export interface RosterSignals {
+  enlisted: Signal<MainTraitsID>;
+}
+
+const ROSTER = { startMiners: 4 };
 
 export type DwarfState = "tavern" | "travelling" | "waiting" | "working" | "returning";
 
@@ -58,7 +63,7 @@ export default class Roster extends PragmaSystem {
   }
 
   start(): void {
-    this.spawnRandom(ROSTER.startWorkers, false);
+    for (let index = 0; index < ROSTER.startMiners; index++) this.recruit(MainTraitsID.miner, DwarfRank.worker);
   }
 
   update(): void {
@@ -129,6 +134,7 @@ export default class Roster extends PragmaSystem {
     this.dwarfs.push(dwarf);
     this.whereabouts.set(dwarf, { state: "tavern", station: undefined });
     this.equipFromWorkforce(dwarf);
+    this.events.dwarfs.enlisted.emit(this.traitsOf(dwarf).main);
   }
 
   // out of the roster for good; take it out of the mine first

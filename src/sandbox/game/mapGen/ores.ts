@@ -2,8 +2,8 @@ import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
 import SeededRandom from "@axiom/seedRandom";
 import { BlocksID } from "../content/blocks";
-import { STRUCTURES } from "../content/structures";
-import { craterCenter } from "../world/shaftShape";
+import { campMaxRow, isInCampMine } from "../world/campZone";
+import { shaftColumns } from "../world/shaftShape";
 import type World from "../world/world";
 
 interface DepthPoint {
@@ -49,10 +49,14 @@ export const ORES = {
   // single lumps grown into cave walls: chance per wall tile; an ore may show up to lookAhead tiles
   // above its own depth, the rarer it is here, the likelier
   walls: { chance: 0.004, size: { min: 3, max: 6 }, lookAhead: 150, minWeight: 0.05 },
-  // guaranteed seams of coal and iron beside the first crater, one on each side in random order,
-  // filling the caves they cross; offset of their middles from the crater's middle, radius in tiles,
-  // tilt leans their tops outwards, edge frayed by jag
-  starter: { offset: { x: 16, y: 7 }, radius: { x: 8, y: 11 }, tilt: 0.35, jag: 0.35, frequency: 0.25 },
+  // coal and iron pockets spread evenly across the whole camp grotto via Poisson disk sampling
+  starter: {
+    spacing: 21,
+    margin: { top: 12, edge: 14, shaft: 8 },
+    radius: { x: { min: 4.5, max: 9 }, y: { min: 2.5, max: 5 } },
+    jag: 0.45,
+    frequency: 0.25,
+  },
 };
 
 const HOSTS = new Set([
@@ -87,29 +91,55 @@ export function placeOres(world: World, seed: number) {
 
 function placeStarterSeams(world: World, noise: Noise, random: SeededRandom) {
   const starter = ORES.starter;
-  const center = craterCenter(world, STRUCTURES.shaft.startDepth);
-  const blocks = random.next() < 0.5 ? [ORES.iron.block, ORES.coal.block] : [ORES.coal.block, ORES.iron.block];
-  blocks.forEach((block, index) => {
-    const side = index === 0 ? -1 : 1;
-    const middle = { x: center.x + side * starter.offset.x, y: center.y + starter.offset.y };
-    placeStarterSeam(world, noise, middle, side, block, SALT.starter + index * 100);
-  });
+  const margin = starter.margin;
+  const columns = shaftColumns(world);
+  const points = noise.poissonDisk(
+    {
+      min: { x: margin.edge, y: margin.top },
+      max: { x: world.mapInTiles.width - margin.edge, y: Math.min(world.mapInTiles.height - 1, campMaxRow()) },
+    },
+    starter.spacing,
+  );
+  let placed = 0;
+  for (const point of points) {
+    const gx = Math.floor(point.x);
+    const gy = Math.floor(point.y);
+    if (!isInCampMine(world, gx, gy)) continue;
+    if (gx >= columns.from - margin.shaft && gx <= columns.to + margin.shaft) continue;
+    const block = placed % 3 === 0 ? ORES.iron.block : ORES.coal.block;
+    const radiusX = random.float(starter.radius.x.min, starter.radius.x.max);
+    const radiusY = random.float(starter.radius.y.min, starter.radius.y.max);
+    const angle = random.float(0, Math.PI);
+    placeStarterSeam(world, noise, point, radiusX, radiusY, angle, block, SALT.starter + placed * 100);
+    placed++;
+  }
 }
 
-function placeStarterSeam(world: World, noise: Noise, middle: Position2D, side: number, block: BlocksID, salt: number) {
+function placeStarterSeam(
+  world: World,
+  noise: Noise,
+  middle: Position2D,
+  radiusX: number,
+  radiusY: number,
+  angle: number,
+  block: BlocksID,
+  salt: number,
+) {
   const starter = ORES.starter;
-  const sin = Math.sin(starter.tilt);
-  const cos = Math.cos(starter.tilt);
-  const reach = Math.ceil(Math.max(starter.radius.x, starter.radius.y) * (1 + starter.jag));
+  const sin = Math.sin(angle);
+  const cos = Math.cos(angle);
+  const reach = Math.ceil(Math.max(radiusX, radiusY) * (1 + starter.jag));
   for (let gy = Math.floor(middle.y) - reach; gy <= Math.floor(middle.y) + reach; gy++)
     for (let gx = Math.floor(middle.x) - reach; gx <= Math.floor(middle.x) + reach; gx++) {
+      if (!isInCampMine(world, gx, gy)) continue;
       const dx = gx + 0.5 - middle.x;
       const dy = gy + 0.5 - middle.y;
-      const across = (cos * dx + side * sin * dy) / starter.radius.x;
-      const along = (cos * dy - side * sin * dx) / starter.radius.y;
+      const across = (cos * dx + sin * dy) / radiusX;
+      const along = (cos * dy - sin * dx) / radiusY;
       const edge = 1 + starter.jag * noise.simplex2D(gx * starter.frequency + salt, gy * starter.frequency);
       if (Math.hypot(across, along) > edge) continue;
-      if (isHost(world, gx, gy) || world.getType(gx, gy) === BlocksID.air) world.setTile(gx, gy, block, world.getLook(gx, gy));
+      const type = world.getType(gx, gy);
+      if (isHost(world, gx, gy) || type === BlocksID.dirt) world.setTile(gx, gy, block, world.getLook(gx, gy));
     }
 }
 

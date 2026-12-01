@@ -44,6 +44,9 @@ export default class Biomes extends PragmaSystem {
   awake(): void {
     this.physics = this.scene.getSystem(BallPhysics);
     this.events = this.scene.getSystem(GameEvents);
+    this.world.biomeAreas.forEach((entry, index) => {
+      if (BIOMES[entry.biome]?.starting) this.discovered.add(index);
+    });
     this.connect(this.events.biomes.discovered, (found) => toast(`Discovered: ${found.name}`));
     this.connect(this.events.biomes.ballEntered, (entry) =>
       debug.log.log(`Ball entered ${this.areaName(entry.area)} from ${this.areaName(entry.from)}`),

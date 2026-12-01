@@ -35,6 +35,10 @@ export default class ShaftDigging extends PragmaComponent {
     this.events = this.scene.getSystem(GameEvents);
   }
 
+  start(): void {
+    if (this.terrain.world.shaftDepth === 0) this.open();
+  }
+
   public outline(segment: number): Box {
     const columns = shaftColumns(this.terrain.world);
     return {
@@ -66,7 +70,7 @@ export default class ShaftDigging extends PragmaComponent {
     const world = this.terrain.world;
     const hole = shaftHole(world, this.noise, fromRow, bottom);
     for (const tile of hole.structure) this.terrain.place(tile.x, tile.y, BlocksID.structure);
-    for (const tile of hole.open) this.terrain.place(tile.x, tile.y, BlocksID.air);
+    for (const tile of hole.open) this.terrain.clear(tile.x, tile.y);
     const crater = stationCrater(world, this.noise, bottom);
     for (const tile of crater) this.terrain.clear(tile.x, tile.y);
     world.shaftDepth = bottom;

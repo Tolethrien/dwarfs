@@ -3,9 +3,6 @@ import { LightsID } from "./lights";
 
 export const STRUCTURES = {
   plan: { line: 0.08 },
-  buildings: {
-    maxDepth: 100,
-  },
   station: {
     crater: { radius: 9, built: 4, jag: 0.2, bumps: 1.5, fade: 3 },
     reveal: 28,
@@ -15,6 +12,16 @@ export const STRUCTURES = {
       text: { size: 0.4, gap: 0.2, color: [255, 235, 200, 255] as RGBA },
       light: LightsID.buildingLamp,
     },
+  },
+  shaftLauncher: {
+    body: { width: 3, height: 2 },
+    crater: 4,
+    spacing: 8,
+  },
+  crackLauncher: {
+    body: { width: 2, height: 3 },
+    crater: 4,
+    scanDepth: 8,
   },
   rails: {
     durability: 100,
@@ -75,8 +82,11 @@ export enum BuildingsID {
   agh,
 }
 
+export type BuildingPlacementKind = "surface" | "mine";
+
 export interface BuildingData {
   name: string;
+  placement: BuildingPlacementKind;
   size: Size2D;
   reserve: { away: number; up: number; down: number };
   sprite: Crop;
@@ -91,6 +101,7 @@ export interface BuildingData {
 export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   [BuildingsID.tavern]: {
     name: "Tavern",
+    placement: "mine",
     size: { width: 10, height: 19 },
     reserve: { away: 2, up: 2, down: 3 },
     sprite: BUILDING_SHEET.frames.tavern.crop,
@@ -101,6 +112,7 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   },
   [BuildingsID.market]: {
     name: "Market",
+    placement: "surface",
     size: { width: 12, height: 6 },
     reserve: { away: 0, up: 0, down: 0 },
     sprite: BUILDING_SHEET.frames.market.crop,
@@ -110,6 +122,7 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   },
   [BuildingsID.brewery]: {
     name: "Brewery",
+    placement: "mine",
     size: { width: 11, height: 16 },
     reserve: { away: 2, up: 2, down: 3 },
     sprite: BUILDING_SHEET.frames.brewery.crop,
@@ -119,6 +132,7 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   },
   [BuildingsID.smelter]: {
     name: "Smelter",
+    placement: "mine",
     size: { width: 9, height: 9 },
     reserve: { away: 2, up: 2, down: 3 },
     sprite: BUILDING_SHEET.frames.smelter.crop,
@@ -129,6 +143,7 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   },
   [BuildingsID.headquarters]: {
     name: "Headquarters",
+    placement: "surface",
     size: { width: 21, height: 10 },
     reserve: { away: 0, up: 0, down: 0 },
     sprite: BUILDING_SHEET.frames.headquarters.crop,
@@ -139,6 +154,7 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   },
   [BuildingsID.agh]: {
     name: "AGH",
+    placement: "surface",
     size: { width: 18, height: 10 },
     reserve: { away: 0, up: 0, down: 0 },
     sprite: BUILDING_SHEET.frames.agh.crop,

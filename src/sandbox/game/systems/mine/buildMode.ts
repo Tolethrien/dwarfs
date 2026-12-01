@@ -5,8 +5,7 @@ import { Camera } from "@engine/camera/camera";
 import { Draw } from "@aurora/urp/draw/draw";
 import Navi from "@navi/navi";
 import AxiomMath from "@axiom/math";
-import Easing from "@axiom/easing";
-import type { BuildContext, BuildTool, OutlineLook, Refusal } from "../../build/build";
+import type { BuildContext, BuildRule, BuildTool, OutlineLook, Refusal } from "../../build/build";
 import { mineRemoveTool } from "../../build/blueprints";
 import { BUILD_LOOK } from "../../build/look";
 import type BuildSpace from "../../build/space";
@@ -20,7 +19,9 @@ import {
 } from "../../content/build";
 import { formatAmount, RESOURCES, type ResourceCost } from "../../content/resources";
 import { SORT_ORDER } from "../../content/render";
+import { SURFACE } from "../../content/surface";
 import { UI_THEME } from "../../content/ui";
+import { campZoneEdges, type CampEdge } from "../../world/campZone";
 import type { Stock } from "../../components/common/storage";
 import { BUILD_SPACE, CAMP_STORE } from "../../sceneData";
 import { closeAllWindows, type UIWindow } from "../../ui/elements/window";
@@ -32,8 +33,12 @@ import BuildMenu from "../../ui/build/menu";
 import Conditions from "../core/conditions";
 import GameEvents from "../core/gameEvents";
 import GameMode from "../core/gameMode";
+import Discovery from "../world/discovery";
 import MapView from "../world/mapView";
 import Terrain from "../world/terrain";
+import Buildings from "./buildings";
+import Rails from "./rails";
+import Stations from "./stations";
 
 const BUILD = {
   slowdown: 0.25,
@@ -41,17 +46,28 @@ const BUILD = {
   focus: { share: 0.8, seconds: 0.6 },
 };
 
+export interface BuildRestriction {
+  readonly allow?: readonly BuildElementID[];
+  readonly element?: BuildElementID;
+  readonly rule?: BuildRule;
+}
+
 export default class BuildMode extends PragmaSystem {
   public layer: BuildLayer = "main";
   public category: BuildCategoryID | undefined = categoriesOf("main")[0];
   public selected: BuildElementID | undefined;
   public removing = false;
-  // locked whatever the level, while a cutscene wants them out of reach
-  public readonly held = new Set<BuildElementID>();
+  public lockedShown = false;
+  private readonly restrictions = new Set<BuildRestriction>();
   private readonly remover: BuildTool = mineRemoveTool();
+  private campEdges: CampEdge[] = [];
   private warp: TimeWarp | undefined;
   private dialog: UIWindow | undefined;
   declare private menu: BuildMenu;
+  declare private buildings: Buildings;
+  declare private rails: Rails;
+  declare private stations: Stations;
+  declare private discovery: Discovery;
   declare private mapView: MapView;
   declare private terrain: Terrain;
   declare private space: BuildSpace;
@@ -61,6 +77,10 @@ export default class BuildMode extends PragmaSystem {
   declare private ctx: BuildContext;
 
   awake(): void {
+    this.buildings = this.scene.getSystem(Buildings);
+    this.rails = this.scene.getSystem(Rails);
+    this.stations = this.scene.getSystem(Stations);
+    this.discovery = this.scene.getSystem(Discovery);
     this.mapView = this.scene.getSystem(MapView);
     this.terrain = this.scene.getSystem(Terrain);
     this.space = this.scene.sharedData.require(BUILD_SPACE);
@@ -73,11 +93,18 @@ export default class BuildMode extends PragmaSystem {
     this.connect(events.resources.changed, () => {
       if (this.on) this.menu.showSelected();
     });
-    this.connect(events.player.unlocked, () => {
+    const refreshMenu = () => {
       if (!this.on) return;
       this.menu.showCategories();
       this.menu.showElements();
-    });
+    };
+    this.connect(events.player.unlocked, refreshMenu);
+    this.connect(events.phase.changed, refreshMenu);
+    this.connect(events.headquarters.upgraded, refreshMenu);
+  }
+
+  start(): void {
+    this.campEdges = campZoneEdges(this.terrain.world);
   }
 
   update(): void {
@@ -98,10 +125,82 @@ export default class BuildMode extends PragmaSystem {
   }
 
   render(): void {
+    this.drawLocked();
+    this.drawCampZone();
     if (!this.on) return;
     for (const reserve of this.space.reserves())
       this.drawBox(reserve, BUILD_LOOK.reserve.built, BUILD_LOOK.reserve.width);
     this.activeTool?.render(this.ctx);
+  }
+
+  private drawCampZone() {
+    const wave = this.mapView.blueprintWave;
+    if (!wave) return;
+    const world = this.terrain.world;
+    const tile = this.terrain.tile;
+    const thickness = BUILD_LOOK.zone.width * tile * 2;
+    const view = Camera.getViewBounds;
+    const minX = Math.floor(view.min.x / tile) - 1;
+    const maxX = Math.ceil(view.max.x / tile) + 1;
+    const minY = Math.floor(view.min.y / tile) - 1;
+    const maxY = Math.ceil(view.max.y / tile) + 1;
+    const baseEdge = BUILD_LOOK.zone.edge;
+    for (const edge of this.campEdges) {
+      const gx = edge.gx;
+      const gy = edge.gy;
+      if (gx < minX || gx > maxX || gy < minY || gy > maxY) continue;
+      if (this.discovery.fogShown && !world.isTileDiscovered(gx, gy)) continue;
+      const distance = Math.hypot(gx - wave.center.x, gy - wave.center.y);
+      if (distance > wave.radius) continue;
+      const alpha = AxiomMath.clamp((wave.radius - distance) / wave.edge, 0, 1);
+      const edgeColor =
+        alpha >= 1 ? baseEdge : ([baseEdge[0], baseEdge[1], baseEdge[2], Math.round(baseEdge[3] * alpha)] as RGBA);
+      if (edge.side === "top") {
+        Draw.rect({
+          position: { x: gx * tile, y: gy * tile - thickness / 2, z: SORT_ORDER.effects },
+          size: { width: tile, height: thickness },
+          color: edgeColor,
+        });
+      } else if (edge.side === "bottom") {
+        Draw.rect({
+          position: { x: gx * tile, y: (gy + 1) * tile - thickness / 2, z: SORT_ORDER.effects },
+          size: { width: tile, height: thickness },
+          color: edgeColor,
+        });
+      } else if (edge.side === "left") {
+        Draw.rect({
+          position: { x: gx * tile - thickness / 2, y: gy * tile, z: SORT_ORDER.effects },
+          size: { width: thickness, height: tile },
+          color: edgeColor,
+        });
+      } else {
+        Draw.rect({
+          position: { x: (gx + 1) * tile - thickness / 2, y: gy * tile, z: SORT_ORDER.effects },
+          size: { width: thickness, height: tile },
+          color: edgeColor,
+        });
+      }
+    }
+  }
+
+  private drawLocked() {
+    if (!this.on && !this.lockedShown) return;
+    const world = this.terrain.world;
+    if (world.locked.size === 0) return;
+    const width = world.mapInTiles.width;
+    const tile = this.terrain.tile;
+    const view = Camera.getViewBounds;
+    const minX = Math.floor(view.min.x / tile) - 1;
+    const maxX = Math.ceil(view.max.x / tile) + 1;
+    const minY = Math.floor(view.min.y / tile) - 1;
+    const maxY = Math.ceil(view.max.y / tile) + 1;
+    const look = this.on ? BUILD_LOOK.locked.build : BUILD_LOOK.locked.play;
+    for (const index of world.locked) {
+      const gx = index % width;
+      const gy = Math.floor(index / width);
+      if (gx < minX || gx > maxX || gy < minY || gy > maxY) continue;
+      this.drawBox({ x: gx, y: gy, w: 1, h: 1 }, look, BUILD_LOOK.locked.width);
+    }
   }
 
   public pickLayer(layer: BuildLayer) {
@@ -143,8 +242,25 @@ export default class BuildMode extends PragmaSystem {
     return requires ? this.conditions.missing(requires) : [];
   }
 
+  public restrict(restriction: BuildRestriction) {
+    this.restrictions.add(restriction);
+    if (this.on) this.menu.showElements();
+    let active = true;
+    return {
+      release: () => {
+        if (!active) return;
+        active = false;
+        this.restrictions.delete(restriction);
+        if (this.on) this.menu.showElements();
+      },
+    };
+  }
+
   public isLocked(element: BuildElementID) {
-    return this.held.has(element) || this.missingFor(element).length > 0;
+    for (const restriction of this.restrictions) {
+      if (restriction.allow !== undefined && !restriction.allow.includes(element)) return true;
+    }
+    return this.missingFor(element).length > 0;
   }
 
   public missingFor(element: BuildElementID) {
@@ -205,6 +321,9 @@ export default class BuildMode extends PragmaSystem {
       tile: this.terrain.tile,
       space: this.space,
       store: this.store,
+      buildings: this.buildings,
+      rails: this.rails,
+      stations: this.stations,
       get layer() {
         return mode.layer;
       },
@@ -229,7 +348,18 @@ export default class BuildMode extends PragmaSystem {
       confirmBuild: (title, price, check, build) => this.confirmBuild(title, price, check, build),
       confirmRemove: (label, warning, check, remove) => this.confirmRemove(label, warning, check, remove),
       clearSelection: () => this.pick(undefined),
+      extraRules: () => this.activeRules(),
     };
+  }
+
+  private activeRules(): BuildRule[] {
+    const rules: BuildRule[] = [];
+    for (const restriction of this.restrictions) {
+      if (restriction.rule === undefined) continue;
+      if (restriction.element !== undefined && restriction.element !== this.selected) continue;
+      rules.push(restriction.rule);
+    }
+    return rules;
   }
 
   // paid at the yes: the resources and the room may have gone while the question was open
@@ -308,8 +438,9 @@ export default class BuildMode extends PragmaSystem {
 
   private drawBox(box: Box, look: OutlineLook, border: number) {
     const tile = this.terrain.tile;
+    const ground = box.y < 0 ? SURFACE.ground : 0;
     Draw.rect({
-      position: { x: box.x * tile, y: box.y * tile, z: SORT_ORDER.effects },
+      position: { x: box.x * tile, y: box.y * tile - ground, z: SORT_ORDER.effects },
       size: { width: box.w * tile, height: box.h * tile },
       color: look.fill,
       outline: { width: border * tile, color: look.border },
@@ -339,14 +470,12 @@ export default class BuildMode extends PragmaSystem {
     const to = { x: outline.x * tile + width / 2, y: outline.y * tile + height / 2 };
     // on real time: the bullet time doesn't slow it; a new focus takes the key over
     this.startCoroutine(
-      function* glide() {
-        let elapsed = 0;
-        while (elapsed < BUILD.focus.seconds) {
-          elapsed += Time.getRawDeltaTime();
-          const progress = Easing.easeOutCubic(Math.min(elapsed / BUILD.focus.seconds, 1));
-          Camera.setPosition(AxiomMath.lerpPos2D(from, to, progress));
-          yield;
-        }
+      function* glide(co) {
+        yield co.tween(
+          BUILD.focus.seconds,
+          (progress) => Camera.setPosition(AxiomMath.lerpPos2D(from, to, progress)),
+          "easeOutCubic",
+        );
       },
       { key: "glide", time: "real" },
     );

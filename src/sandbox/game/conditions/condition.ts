@@ -1,6 +1,16 @@
 import type PragmaScene from "@pragma/scene";
 
-export type WatchTopic = "resources" | "headquarters" | "tavern" | "biomes" | "shaft" | "calendar" | "plans";
+export type WatchTopic =
+  | "resources"
+  | "headquarters"
+  | "tavern"
+  | "biomes"
+  | "shaft"
+  | "calendar"
+  | "plans"
+  | "buildings"
+  | "phases"
+  | "quests";
 
 export default interface Condition {
   readonly watches: readonly WatchTopic[];

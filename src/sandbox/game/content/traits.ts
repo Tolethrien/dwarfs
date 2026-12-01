@@ -44,6 +44,7 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     power: 4,
     bph: 4,
     light: LightsID.helmetCone,
+    plan: "miner",
   },
   [MainTraitsID.pyro]: {
     name: "Pyro",

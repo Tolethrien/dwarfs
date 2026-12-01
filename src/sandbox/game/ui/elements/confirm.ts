@@ -7,6 +7,7 @@ import { UIWindow } from "./window";
 
 export interface ConfirmOptions {
   title?: string;
+  width?: number;
   yes?: string;
   no?: string;
   onNo?: () => void;
@@ -25,7 +26,7 @@ export function confirm(
   let answered = false;
   const dialog = new UIWindow({
     kind: "modal",
-    width: UI_THEME.confirm.width,
+    width: options.width ?? UI_THEME.confirm.width,
     title: options.title ?? "Are you sure?",
     dim: true,
     blur: true,

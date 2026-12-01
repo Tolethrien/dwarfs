@@ -4,11 +4,22 @@ import { Tweens } from "@navi/tween";
 import { auto, ph, pw, px } from "@navi/units";
 import { UI_THEME } from "../content/ui";
 
-export type HudSlot = "topLeft" | "topCenter" | "topRightBar" | "topRightUnder" | "bottomLeft" | "bottomRight";
+export type HudSlot =
+  | "topLeft"
+  | "topCenter"
+  | "topRightBar"
+  | "topRightUnder"
+  | "topRightTracker"
+  | "bottomLeft"
+  | "bottomRight";
+export type HudArea = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomRight";
 
 let layer: UINode | undefined;
 let topRight: UINode | undefined;
+let hudShown = true;
 const slots = new Map<HudSlot, UINode>();
+const hosts = new Map<HudArea, UINode>();
+const pinned = new Set<HudArea>();
 
 export function hudLayer() {
   if (!layer) {
@@ -26,30 +37,65 @@ export function hudLayer() {
 
 export function showHud(shown: boolean, fadeMs?: number) {
   const root = hudLayer();
+  const wasShown = hudShown;
+  hudShown = shown;
   if (!shown) {
     root.stopAllTweens();
-    root.setActive(false);
+    syncHud();
     return undefined;
   }
-  if (fadeMs !== undefined && !root.active) {
+  syncHud();
+  if (fadeMs !== undefined && !wasShown) {
     root.stopAllTweens();
-    root.setActive(true);
     return root.play(Tweens.fadeIn(fadeMs));
   }
-  root.setActive(true);
   return undefined;
+}
+
+export function pinHudSlot(area: HudArea, on: boolean) {
+  if (on) pinned.add(area);
+  else pinned.delete(area);
+  syncHud();
 }
 
 export function hudSlot(slot: HudSlot) {
   const existing = slots.get(slot);
   if (existing) return existing;
-  if (slot === "topRightBar" || slot === "topRightUnder") {
+  if (slot === "topRightBar" || slot === "topRightUnder" || slot === "topRightTracker") {
     createTopRight();
     return slots.get(slot) as UINode;
   }
   const node = createSlot(slot);
   slots.set(slot, node);
   return node;
+}
+
+function hostOf(area: HudArea) {
+  const existing = hosts.get(area);
+  if (existing) return existing;
+  const host = Navi.append(
+    new UINode({
+      size: { width: pw(100), height: ph(100) },
+      input: "none",
+      style: { backgroundColor: UI_THEME.colors.transparent },
+    }),
+    hudLayer(),
+  );
+  hosts.set(area, host);
+  syncHost(area, host);
+  return host;
+}
+
+function syncHud() {
+  const root = hudLayer();
+  root.setActive(hudShown || pinned.size > 0);
+  for (const [area, host] of hosts) syncHost(area, host);
+}
+
+function syncHost(area: HudArea, host: UINode) {
+  const isPinned = pinned.has(area);
+  host.setActive(hudShown || isPinned);
+  host.style.zIndex = !hudShown && isPinned ? 2 : 0;
 }
 
 function createTopRight() {
@@ -70,7 +116,7 @@ function createTopRight() {
         gap: UI_THEME.spacing.gap,
       },
     }),
-    hudLayer(),
+    hostOf("topRight"),
   );
   topRight.tags.add("hud:topRight");
   const rowStyle = {
@@ -82,13 +128,29 @@ function createTopRight() {
   };
   const bar = Navi.append(new UINode({ size: { width: auto(), height: auto() }, input: "none", style: rowStyle }), topRight);
   const under = Navi.append(new UINode({ size: { width: auto(), height: auto() }, input: "none", style: rowStyle }), topRight);
+  const tracker = Navi.append(
+    new UINode({
+      size: { width: auto(), height: auto() },
+      input: "none",
+      style: {
+        backgroundColor: UI_THEME.colors.transparent,
+        layout: "stack",
+        direction: "col",
+        alignCross: "end",
+        gap: UI_THEME.spacing.gap,
+      },
+    }),
+    topRight,
+  );
   bar.tags.add("hud:topRightBar");
   under.tags.add("hud:topRightUnder");
+  tracker.tags.add("hud:topRightTracker");
   slots.set("topRightBar", bar);
   slots.set("topRightUnder", under);
+  slots.set("topRightTracker", tracker);
 }
 
-function createSlot(slot: Exclude<HudSlot, "topRightBar" | "topRightUnder">) {
+function createSlot(slot: Exclude<HudSlot, "topRightBar" | "topRightUnder" | "topRightTracker">) {
   const margin = UI_THEME.spacing.screenMargin;
   const config = {
     topLeft: { x: margin, y: margin, anchorX: "start", anchorY: "start", direction: "col", alignCross: "start" },
@@ -112,7 +174,7 @@ function createSlot(slot: Exclude<HudSlot, "topRightBar" | "topRightUnder">) {
         gap: UI_THEME.spacing.gap,
       },
     }),
-    hudLayer(),
+    hostOf(slot),
   );
   node.tags.add(`hud:${slot}`);
   return node;

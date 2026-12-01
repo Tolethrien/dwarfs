@@ -22,9 +22,8 @@ export interface TavernSignals {
 export const TAVERN = {
   applications: 10,
   perDay: 2,
-  // the first crew and the first day's arrivals, the same every game
-  startApplications: [MainTraitsID.intern],
-  firstArrival: [MainTraitsID.miner, MainTraitsID.miner],
+  // the first crew, the same every game
+  startApplications: Array(6).fill(MainTraitsID.intern) as MainTraitsID[],
   arrivalHour: 12,
   hireCost: { [ResourcesID.beer]: 20 } as ResourceCost,
 };
@@ -113,13 +112,11 @@ export default class Tavern extends PragmaComponent {
   }
 
   private arrive() {
-    const first = this.arrivals === 0;
     this.arrivals++;
     const arrived: Dwarf[] = [];
     for (let index = 0; index < TAVERN.perDay; index++) {
       if (this.applications.length >= TAVERN.applications) break;
-      const main = first ? TAVERN.firstArrival[index] : undefined;
-      const dwarf = main === undefined ? this.roster.createRandom(DwarfRank.worker) : this.roster.create(main, DwarfRank.worker);
+      const dwarf = this.roster.createRandom(DwarfRank.worker);
       this.applications.push(dwarf);
       arrived.push(dwarf);
     }

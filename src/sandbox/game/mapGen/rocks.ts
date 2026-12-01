@@ -22,7 +22,7 @@ interface RockPatch {
 export const ROCKS = {
   layers: [
     { block: BlocksID.dirt, from: 0, blend: { above: 0, below: 0 } },
-    { block: BlocksID.sandstone, from: 25, blend: { above: 15, below: 70 } },
+    { block: BlocksID.sandstone, from: 13, blend: { above: 8, below: 35 } },
     { block: BlocksID.stone, from: 160, blend: { above: 40, below: 50 } },
   ],
   boundary: { warp: 12, frequency: 0.02 },

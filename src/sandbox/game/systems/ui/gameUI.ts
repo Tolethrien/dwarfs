@@ -44,6 +44,7 @@ export interface PanelDef {
   label: string;
   bar: PanelBar;
   width: number;
+  height?: number;
   slot?: WindowSlot;
   action?: ActionName;
   requires?: Condition;
@@ -155,6 +156,7 @@ export default class GameUI extends PragmaSystem {
     const window = new UIWindow({
       kind: "docked",
       width: def.width,
+      height: def.height,
       title: def.title,
       slot: slot,
       offsetY: slot === "bottomRight" ? GAME_UI.bottomWindowOffset : 0,
@@ -282,6 +284,26 @@ export default class GameUI extends PragmaSystem {
       release: () => {
         if (!this.callouts.delete(callout)) return;
         callout.destroy();
+      },
+    };
+  }
+
+  public guide(
+    tag: string,
+    message: TextContent,
+    options?: { spotlight?: boolean; pulse?: boolean },
+  ): UIHandle {
+    const handles: UIHandle[] = [
+      options?.spotlight ? this.spotlight(tag) : this.highlight(tag),
+      this.callout(tag, message),
+    ];
+    if (options?.pulse ?? true) handles.push(this.pulse(tag));
+    let active = true;
+    return {
+      release: () => {
+        if (!active) return;
+        active = false;
+        for (const handle of handles) handle.release();
       },
     };
   }

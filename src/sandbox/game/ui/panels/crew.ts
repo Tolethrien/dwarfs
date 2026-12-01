@@ -1,6 +1,6 @@
 import Navi from "@navi/navi";
 import UINode from "@navi/node";
-import { auto } from "@navi/units";
+import { auto, px } from "@navi/units";
 import { assert } from "@axiom/utils";
 import type Dwarf from "../../actors/dwarf";
 import Drinker from "../../components/dwarfs/drinker";
@@ -33,6 +33,8 @@ import { text } from "../elements/text";
 import { tooltip } from "../elements/tooltip";
 
 const CREW_UI = {
+  height: 660,
+  controlsHeight: 40,
   listHeight: 420,
   portraitSize: 32,
   moraleWidth: 84,
@@ -438,6 +440,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
     label: "Crew",
     bar: "top",
     width: tableWindowWidth(CREW_UI.columns),
+    height: CREW_UI.height,
     badge: () => roster.tiredCount,
     onClose() {
       sortRow = undefined;
@@ -454,6 +457,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
         showTab();
       });
       const controls = row(content, { align: "between" });
+      controls.minSize = { width: auto(), height: px(CREW_UI.controlsHeight) };
       text(controls, summaryText, { color: UI_THEME.colors.muted });
       sortRow = row(controls, { fit: true });
       dropdown(sortRow, SORT_ITEMS, sortBy, (picked) => {

@@ -21,6 +21,8 @@ export const PHYS = {
 export interface SolidBody {
   readonly id: symbol;
   readonly rect: Rect;
+  // false: this ball ignores the body completely
+  shouldBlock?(ball: Ball): boolean;
   // true: the ball goes on through
   onHit(ball: Ball, hit: Hit): boolean;
 }
@@ -41,7 +43,7 @@ export default class BallPhysics extends PragmaSystem {
     bodyRange: { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } } as BoxAABB,
     bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 } as Bounds,
     ray: { origin: { x: 0, y: 0 } as Position2D, direction: Vec2.create(0, 0) },
-    cast: { radius: 0, maxDistance: 0 },
+    cast: { radius: 0, maxDistance: 0, ball: null as Ball | null },
   };
   declare private terrain: Terrain;
 
@@ -102,7 +104,7 @@ export default class BallPhysics extends PragmaSystem {
       const origin = transform.getPosition();
       const tileHit = this.castTiles(origin, direction, remaining, ball.radius, ball.passThrough);
       const bodyLimit = tileHit ? tileHit.distance : remaining;
-      const bodyHit = this.castBodies(origin, direction, bodyLimit, ball.radius);
+      const bodyHit = this.castBodies(ball, origin, direction, bodyLimit, ball.radius);
       if (bodyHit && bodyHit.body) {
         const travelled = Math.max(bodyHit.distance - PHYS.skin, 0);
         transform.translate(direction.x * travelled, direction.y * travelled);
@@ -284,6 +286,8 @@ export default class BallPhysics extends PragmaSystem {
   }
 
   private readonly testBody = (body: SolidBody) => {
+    const ball = this.scratch.cast.ball;
+    if (body.shouldBlock && ball && !body.shouldBlock(ball)) return;
     const best = this.scratch.bodyHit;
     const sweep = this.scratch.sweep;
     const limit = Math.min(this.scratch.cast.maxDistance, best.distance);
@@ -295,6 +299,7 @@ export default class BallPhysics extends PragmaSystem {
   };
 
   private castBodies(
+    ball: Ball,
     origin: Position2D,
     direction: Vec2,
     maxDistance: number,
@@ -313,10 +318,12 @@ export default class BallPhysics extends PragmaSystem {
     this.scratch.ray.direction = direction;
     this.scratch.cast.radius = radius;
     this.scratch.cast.maxDistance = maxDistance;
+    this.scratch.cast.ball = ball;
     const best = this.scratch.bodyHit;
     best.body = null;
     best.distance = Infinity;
     this.bodies.queryEach(range, this.testBody);
+    this.scratch.cast.ball = null;
     return best.body ? best : null;
   }
 }

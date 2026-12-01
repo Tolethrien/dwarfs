@@ -5,11 +5,13 @@ import { boxShape, rectShape, tilesOfShape, type BuildLayer, type SpaceShape } f
 export interface ClearSpaceOptions {
   layer?: BuildLayer;
   reason?: string;
+  checkTerrain?: boolean;
 }
 
 export function clearSpace(options?: ClearSpaceOptions): BuildRule {
   const layer = options?.layer ?? "main";
   const reason = options?.reason ?? "Something is in the way";
+  const checkTerrain = options?.checkTerrain ?? true;
   return {
     check(placement, ctx) {
       const blocked: Position2D[] = [];
@@ -19,13 +21,17 @@ export function clearSpace(options?: ClearSpaceOptions): BuildRule {
       const shape = shapeOf(placement);
       if (shape !== undefined) {
         for (const tile of ctx.space.blockingTiles(shape, layer)) add(tile);
-        for (const tile of tilesOfShape(shape, ctx.tile)) {
-          if (ctx.world.getType(tile.x, tile.y) === BlocksID.rail) add(tile);
+        if (checkTerrain) {
+          for (const tile of tilesOfShape(shape, ctx.tile)) {
+            if (ctx.world.getType(tile.x, tile.y) === BlocksID.rail) add(tile);
+          }
         }
       }
-      for (const tile of placement.tiles) {
-        const type = ctx.world.getType(tile.x, tile.y);
-        if (type !== BlocksID.air && BLOCKS[type].str === Infinity) add(tile);
+      if (checkTerrain) {
+        for (const tile of placement.tiles) {
+          const type = ctx.world.getType(tile.x, tile.y);
+          if (type !== BlocksID.air && BLOCKS[type].str === Infinity) add(tile);
+        }
       }
       if (blocked.length > 0) return { reason: reason, tiles: blocked };
       return undefined;

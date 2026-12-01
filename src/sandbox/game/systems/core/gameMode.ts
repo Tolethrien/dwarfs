@@ -2,16 +2,17 @@ import PragmaSystem from "@pragma/system";
 import InputManager from "@engine/inputManager";
 import { ACTIONS, type ActionName } from "../../content/actions";
 
-export type GameModeName = "cutscene" | "game" | "build" | "shoot";
+export type GameModeName = "cutscene" | "game" | "build" | "shoot" | "pilot";
 
 export const VIEW: ActionName[] = ["cameraUp", "cameraDown", "cameraLeft", "cameraRight", "zoomIn", "zoomOut"];
 
 // the actions each mode lets through, the rest do nothing in it
 const MODE_ACTIONS: Record<GameModeName, Set<ActionName>> = {
-  cutscene: new Set(),
+  cutscene: new Set(["skipStep", "pauseCutscene"]),
   game: new Set([...VIEW, "select", "toggleBuild"]),
   build: new Set([...VIEW, "toggleBuild", "cancelBuild", "place", "rotateBuild"]),
   shoot: new Set([...VIEW, "aim", "stopShooting"]),
+  pilot: new Set(["pilotLeft", "pilotRight", "pilotTrigger", "pilotCancel"]),
 };
 
 const ACTION_NAMES = Object.keys(ACTIONS) as ActionName[];

@@ -3,31 +3,37 @@ import type {
   CoroutineTime,
   CoroutineWait,
 } from "@engine/coroutines/coroutine";
+import Time from "@engine/time";
 import type Condition from "../../conditions/condition";
+import { hasBuilding } from "../../conditions/hasBuilding";
 import { hasResource } from "../../conditions/hasResource";
 import { hqLevel } from "../../conditions/hqLevel";
+import { questActive } from "../../conditions/questActive";
 import { tavernArrivals } from "../../conditions/tavernArrivals";
+import { guideUntil } from "../../story/guide";
 import type StoryEvents from "../../systems/core/storyEvents";
 import { randomInDay, type AlarmWhen } from "../../systems/core/calendar";
+import PlayerStats from "../../systems/core/playerStats";
+import Quests from "../../systems/core/quests";
+import GameUI from "../../systems/ui/gameUI";
+import { CAMP_STORE } from "../../sceneData";
+import { QuestID } from "../quests";
 import { ResourcesID } from "../resources";
-import { BuildCategoryID } from "../build";
-import { MAIN_TRAITS, MainTraitsID } from "../traits";
+import { BuildingsID } from "../structures";
 import { MORALE } from "../../components/dwarfs/morale";
 import { playIntro } from "./intro";
-import { playAghOpens } from "./agh";
 
 // the ids go to the save, keep them stable
 export enum StoryEventID {
   smelterTutorial,
   tavernTutorial,
-  marketOpens,
   tradeUnion,
   intro,
+  questsTutorial,
   palisadePlans,
-  aghOpens,
+  shaftLeftovers,
+  aghBarrierPrototype,
 }
-
-const MINER = MAIN_TRAITS[MainTraitsID.miner];
 
 export interface StoryEvent {
   // omitted: fires when the game starts (or at its calendar alarm)
@@ -39,6 +45,7 @@ export interface StoryEvent {
   time?: CoroutineTime;
   // a Skip button while it runs, the script fast-forwards (co.isSkipping)
   skippable?: boolean;
+  disabled?: boolean;
   play(
     co: Coroutine,
     story: StoryEvents,
@@ -62,7 +69,6 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
       });
     },
   },
-  // the first newcomers are two miners, the tavern brings them the same every game
   [StoryEventID.tavernTutorial]: {
     when: tavernArrivals(1),
     *play(co, story) {
@@ -73,24 +79,6 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
           "Open the tavern and check the Applications tab.",
         ],
       });
-      yield co.waitUntil(() => story.tavernShows("applications"));
-      yield* story.popup(
-        co,
-        {
-          title: `A new kind of dwarf: ${MINER.name}!`,
-          lines: [
-            MINER.description,
-            `Speed ${MINER.speed} · Power ${MINER.power} · Drinks ${MINER.bph} beer an hour`,
-          ],
-        },
-        story.tavernWindow,
-      );
-    },
-  },
-  [StoryEventID.marketOpens]: {
-    when: hqLevel(2),
-    *play(co, story) {
-      yield* story.blackout(co, () => story.buildMarket());
     },
   },
   [StoryEventID.tradeUnion]: {
@@ -110,32 +98,82 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
       story.startMorale();
     },
   },
-  [StoryEventID.palisadePlans]: {
-    at: randomInDay(3),
+  [StoryEventID.questsTutorial]: {
+    when: questActive(QuestID.phase1Camp),
     *play(co, story) {
       yield* story.popup(co, {
-        title: "Plans from the Party!",
+        title: "New Directive!",
         lines: [
-          "Comrade! The Central Committee's finest engineers have sent you the plans for their latest invention: the Palisade!",
-          "Use it to bounce your comrades in the right direction underground. Open build mode [Tab] and look under Other.",
+          "The Central Committee has issued your first main objective: Establish the Camp.",
+          "Open the Quests journal (or press [J]) to read the full brief and rewards, then pin it to your HUD to track your progress as you build.",
         ],
       });
-      story.unlockPlan("palisade");
-      yield co.waitUntil(() => story.buildCategoryOpen(BuildCategoryID.other));
-      yield* story.popupInBuild(co, {
-        title: "Palisade unlocked!",
-        lines: [
-          "You can now build palisades in dug-out caves to redirect flying dwarfs.",
-          "Hold the right mouse button while placing to rotate a palisade to any angle.",
-          "It's a cheap first design — each hit wears it down, and after a few hits it breaks and disappears.",
+      Time.setPaused(true);
+      const quests = story.scene.getSystem(Quests);
+      const gameUI = story.scene.getSystem(GameUI);
+      yield* guideUntil(co, story, {
+        done: () => quests.isPinned(QuestID.phase1Camp) || !quests.isActive(QuestID.phase1Camp),
+        steps: [
+          {
+            when: () => !gameUI.isOpen("quests"),
+            guides: [{ tag: "panel:quests", message: "Open Quests [J]" }],
+          },
+          {
+            when: () => true,
+            guides: [{ tag: "quests:pin", message: "Pin this quest to your HUD" }],
+          },
         ],
       });
     },
   },
-  [StoryEventID.aghOpens]: {
-    when: hqLevel(2),
-    after: 24,
-    skippable: true,
-    play: playAghOpens,
+  [StoryEventID.palisadePlans]: {
+    at: randomInDay(2),
+    *play(co, story) {
+      yield* story.popup(co, {
+        title: "Blueprints from the Party: Wooden Palisade",
+        lines: [
+          "The Central Committee has forwarded engineering plans for wooden palisades.",
+          "Place them in the mine to deflect and steer flying dwarfs toward chosen veins or keep your camp tidy. Right-click while placing to rotate.",
+          "You'll find the Palisade under Other in Build Mode [Tab].",
+        ],
+      });
+      story.scene.getSystem(PlayerStats).unlock("palisade");
+    },
+  },
+  [StoryEventID.shaftLeftovers]: {
+    at: { day: 2, hour: 9 },
+    *play(co, story) {
+      yield* story.popup(co, {
+        title: "Leftovers from Shaft Drilling!",
+        lines: [
+          "While clearing the bottom of the shaft, the crew found a crate left behind by the drilling team: 1 Flare and 1 spare Driller.",
+          "Launch the Flare from a station to light up the fog of war and scout distant veins, or send the Driller straight through solid rock to bore a tunnel (no resources collected).",
+          "Open any station and look under Items to try them out!",
+        ],
+      });
+      const store = story.scene.sharedData.require(CAMP_STORE);
+      store.add(ResourcesID.flare, 1);
+      store.add(ResourcesID.driller, 1);
+    },
+  },
+  [StoryEventID.aghBarrierPrototype]: {
+    when: hasBuilding(BuildingsID.agh),
+    after: 4,
+    *play(co, story) {
+      yield* story.popup(co, {
+        title: "AGH Prototype: Magic Barrier!",
+        lines: [
+          "The professors at AGH have assembled their first field-test prototype of a Runic Magic Barrier and sent 1 charge down to the mine.",
+          "Launch it from a station — pull strength sets flight speed, steer with [A]/[D], and press [Space] (or hit rock) to deploy the dome.",
+          "Dwarfs can fly into the barrier from outside, but once inside they bounce off the runic wall until it burns away.",
+        ],
+      });
+      const store = story.scene.sharedData.require(CAMP_STORE);
+      store.add(ResourcesID.magicBarrier, 1);
+    },
   },
 };
+
+export function isIntroEnabled() {
+  return STORY_EVENTS[StoryEventID.intro].disabled !== true;
+}

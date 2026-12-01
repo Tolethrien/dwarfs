@@ -7,7 +7,7 @@ import type { SmelterOrder } from "../../components/buildings/smelter";
 import { UI_THEME } from "../../content/ui";
 import { closeOnCameraMove, UIWindow } from "../elements/window";
 import { header } from "../elements/header";
-import { button } from "../elements/button";
+import { button, type UIButton } from "../elements/button";
 import { cost, costEntries } from "../elements/cost";
 import { icon } from "../elements/icon";
 import { stepper } from "../elements/stepper";
@@ -17,6 +17,7 @@ import { bar } from "../elements/bar";
 
 export interface SmelterActions {
   recipes: readonly RecipeID[];
+  connected: () => boolean;
   fuel: () => number;
   coalPerHour: () => number;
   orders: () => readonly SmelterOrder[];
@@ -28,6 +29,8 @@ export interface SmelterActions {
 
 const SMELTER_UI = {
   width: 760,
+  height: 680,
+  queueHeight: 140,
   // batches the stepper adds or takes
   step: 1,
   recipes: { look: 32, amount: 170, cost: 300, smelt: 90 },
@@ -35,11 +38,19 @@ const SMELTER_UI = {
 };
 
 export default class SmelterUI {
-  private readonly window = new UIWindow({ kind: "docked", width: SMELTER_UI.width, title: "Smelter", closeOnMove: closeOnCameraMove() });
+  private readonly window = new UIWindow({
+    kind: "docked",
+    width: SMELTER_UI.width,
+    height: SMELTER_UI.height,
+    title: "Smelter",
+    closeOnMove: closeOnCameraMove(),
+  });
   private readonly picked = new Map<RecipeID, number>();
   // the cost is built again on each step, its lacking marks are read once
   private readonly costCells = new Map<RecipeID, UINode>();
+  private readonly smeltButtons: UIButton[] = [];
   private readonly rows = new Map<SmelterOrder, UINode>();
+  private unconnected: UINode | undefined;
   private queue: UITable | undefined;
   private empty: UINode | undefined;
 
@@ -48,9 +59,13 @@ export default class SmelterUI {
   public open() {
     if (this.window.isOpen) return;
     const content = this.window.open();
+    this.unconnected = text(content, "Not connected to the network — connect this building to the shaft with rails", {
+      color: UI_THEME.colors.lacking,
+    });
     this.buildRecipes(content);
     this.buildQueue(content);
     this.buildFuel(content);
+    this.syncConnection();
   }
 
   public close() {
@@ -58,7 +73,10 @@ export default class SmelterUI {
   }
 
   public update() {
-    if (this.window.isOpen) this.syncQueue();
+    if (this.window.isOpen) {
+      this.syncConnection();
+      this.syncQueue();
+    }
     this.window.update();
     if (!this.window.isOpen) this.forgetNodes();
   }
@@ -96,7 +114,12 @@ export default class SmelterUI {
             this.showCost(id);
           },
         },
-        { build: (cell) => button(cell, "Smelt", () => this.actions.order(id, this.batchesOf(id)), { sprite: "red" }) },
+        {
+          build: (cell) => {
+            const node = button(cell, "Smelt", () => this.actions.order(id, this.batchesOf(id)), { sprite: "red" });
+            this.smeltButtons.push(node);
+          },
+        },
       ]);
     }
   }
@@ -113,13 +136,17 @@ export default class SmelterUI {
     const columns = SMELTER_UI.queue;
     header(parent, "Queue");
     text(parent, this.actions.status);
-    this.queue = table(parent, [
-      { title: "", width: columns.look },
-      { title: "Makes", width: columns.name },
-      { title: "Made", width: columns.amount, align: "end" },
-      { title: "Batch", width: columns.progress, align: "center" },
-      { title: "", width: columns.remove, align: "end" },
-    ]);
+    this.queue = table(
+      parent,
+      [
+        { title: "", width: columns.look },
+        { title: "Makes", width: columns.name },
+        { title: "Made", width: columns.amount, align: "end" },
+        { title: "Batch", width: columns.progress, align: "center" },
+        { title: "", width: columns.remove, align: "end" },
+      ],
+      { height: SMELTER_UI.queueHeight },
+    );
     this.empty = text(parent, "Nothing to smelt", { color: UI_THEME.colors.muted });
   }
 
@@ -166,10 +193,18 @@ export default class SmelterUI {
     ]);
   }
 
+  private syncConnection() {
+    const connected = this.actions.connected();
+    this.unconnected?.setActive(!connected);
+    for (const node of this.smeltButtons) node.input = connected ? "absorb" : "disabled";
+  }
+
   // closing drops the window's nodes, the next open builds them anew
   private forgetNodes() {
     this.rows.clear();
     this.costCells.clear();
+    this.smeltButtons.length = 0;
+    this.unconnected = undefined;
     this.queue = undefined;
     this.empty = undefined;
   }
@@ -178,7 +213,7 @@ export default class SmelterUI {
     return this.picked.get(id) ?? SMELTER_UI.step;
   }
 
-  private pick(id: RecipeID, step: -1 | 1) {
+  private pick(id: RecipeID, step: number) {
     this.picked.set(id, Math.max(SMELTER_UI.step, this.batchesOf(id) + step * SMELTER_UI.step));
     this.showCost(id);
   }

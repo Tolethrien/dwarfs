@@ -2,11 +2,14 @@ import PragmaComponent from "@pragma/component";
 import { assert } from "@axiom/utils";
 import { formatAmount, RESOURCES, ResourcesID } from "../../content/resources";
 import { RECIPE_IDS, RECIPES, recipeCost, type RecipeID } from "../../content/smelter";
+import { BuildingsID } from "../../content/structures";
 import { rollResources } from "../../drops/resources";
 import Calendar from "../../systems/core/calendar";
+import Transport from "../../systems/mine/transport";
 import { CAMP_STORE } from "../../sceneData";
 import { Stock } from "../common/storage";
 import SmelterUI from "../../ui/buildings/smelter";
+import { toast } from "../../ui/elements/toast";
 
 // coalPerHour: kg of coal the furnace burns per game hour of work
 export const SMELTER = { coalPerHour: 6 };
@@ -28,16 +31,19 @@ export default class Smelter extends PragmaComponent {
   private fuel = 0;
   private lastTime = 0;
   declare private store: Stock;
+  declare private transport: Transport;
   declare private calendar: Calendar;
   declare private window: SmelterUI;
 
   awake(): void {
     this.store = this.scene.sharedData.require(CAMP_STORE);
+    this.transport = this.scene.getSystem(Transport);
     this.calendar = this.scene.getSystem(Calendar);
     this.lastTime = this.calendar.time;
     this.onActorEvent("open", () => this.open());
     this.window = new SmelterUI({
       recipes: RECIPE_IDS,
+      connected: () => this.isConnected,
       fuel: () => this.fuel,
       coalPerHour: () => SMELTER.coalPerHour,
       orders: () => this.queue,
@@ -51,7 +57,7 @@ export default class Smelter extends PragmaComponent {
   update(): void {
     const hours = this.calendar.time - this.lastTime;
     this.lastTime = this.calendar.time;
-    this.smelt(hours);
+    if (this.isConnected) this.smelt(hours);
     this.window.update();
   }
 
@@ -62,6 +68,10 @@ export default class Smelter extends PragmaComponent {
 
   public open() {
     this.window.open();
+  }
+
+  private get isConnected() {
+    return this.transport.isConnected(BuildingsID.smelter);
   }
 
   private smelt(hours: number) {
@@ -99,6 +109,7 @@ export default class Smelter extends PragmaComponent {
   }
 
   private get status() {
+    if (!this.isConnected) return "Disconnected — connect to the shaft";
     const order = this.queue[0];
     if (order === undefined) return "Idle";
     if (this.input.isEmpty) {
@@ -119,6 +130,10 @@ export default class Smelter extends PragmaComponent {
   }
 
   private order(recipe: RecipeID, batches: number) {
+    if (!this.isConnected) {
+      toast("Smelter is not connected to the network", "error");
+      return;
+    }
     this.queue.push({ recipe: recipe, batches: batches, done: 0, progress: 0 });
   }
 

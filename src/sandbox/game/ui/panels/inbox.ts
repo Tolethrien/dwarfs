@@ -14,6 +14,7 @@ import { text } from "../elements/text";
 
 const INBOX_UI = {
   width: 420,
+  windowHeight: 520,
   listHeight: 340,
   stripeWidth: 3,
   cardPadding: { top: 6, right: 8, bottom: 6, left: 10 },
@@ -60,6 +61,7 @@ export function inboxPanel(inbox: Inbox): PanelDef {
     label: "Inbox",
     bar: "bottomRight",
     width: INBOX_UI.width,
+    height: INBOX_UI.windowHeight,
     badge: () => inbox.unreadCount,
     onClose() {
       list = undefined;

@@ -3,7 +3,14 @@ import tileMapShader from "../shaders/tileMap.wgsl?raw";
 import GameGlobals from "./gameGlobals";
 
 // layer: which part of the map a rect draws, must match TILE_MAP_* in tileMap.wgsl
-export const TILE_MAP_LAYER = { blocks: 0, backgrounds: 1, glow: 2, blueprint: 3 };
+export const TILE_MAP_LAYER = {
+  blocks: 0,
+  backgrounds: 1,
+  glow: 2,
+  blueprint: 3,
+  surfaceBlueprint: 4,
+  surfaceBlocked: 5,
+};
 
 export default class TileMap {
   declare public static material: Material<"layer">;

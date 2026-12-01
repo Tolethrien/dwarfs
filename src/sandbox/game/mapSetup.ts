@@ -6,7 +6,9 @@ import Director from "./systems/core/director";
 import GameEvents from "./systems/core/gameEvents";
 import GameMode from "./systems/core/gameMode";
 import Glossary from "./systems/core/glossary";
+import Phases from "./systems/core/phases";
 import PlayerStats from "./systems/core/playerStats";
+import Quests from "./systems/core/quests";
 import StoryEvents from "./systems/core/storyEvents";
 import BallPhysics from "./systems/world/ballPhysics";
 import Biomes from "./systems/world/biomes";
@@ -23,6 +25,7 @@ import BuildMode from "./systems/mine/buildMode";
 import Buildings from "./systems/mine/buildings";
 import Rails from "./systems/mine/rails";
 import ShootMode from "./systems/mine/shootMode";
+import PilotMode from "./systems/mine/pilotMode";
 import Stations from "./systems/mine/stations";
 import Transport from "./systems/mine/transport";
 import GameUI from "./systems/ui/gameUI";
@@ -34,6 +37,7 @@ import World from "./world/world";
 import { shaftColumns } from "./world/shaftShape";
 import Shaft from "./actors/shaft";
 import { generateMap, MAP_GEN } from "./mapGen/mapGen";
+import { isIntroEnabled } from "./content/events/storyEvents";
 import { DEBUG_CATEGORIES } from "../debug/categories";
 import CrewDebug from "../debug/systems/crew";
 import NetworkDebug from "../debug/systems/network";
@@ -82,9 +86,12 @@ export function startGame(seed: number) {
   scene.addSystem(Stations);
   scene.addSystem(Buildings);
   scene.addSystem(Conditions);
+  scene.addSystem(Quests);
+  scene.addSystem(Phases);
   scene.addSystem(GameUI);
   scene.addSystem(BuildMode);
   scene.addSystem(ShootMode);
+  scene.addSystem(PilotMode);
   scene.addSystem(StoryEvents, shaft);
 
   scene.addSystem(ToolsDebug);
@@ -96,4 +103,6 @@ export function startGame(seed: number) {
   scene.addSystem(LookDebug);
   scene.addSystem(VfxDebug);
   scene.addSystem(MapGenDebug);
+
+  if (!isIntroEnabled()) scene.spawnActor(shaft);
 }

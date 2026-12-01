@@ -17,6 +17,9 @@ export enum LightsID {
   shaftLamp,
   buildingLamp,
   cargo,
+  flare,
+  driller,
+  pilot,
 }
 
 export interface ConeData {
@@ -123,5 +126,29 @@ export const LIGHTS: Record<LightsID, LightData> = {
     intensity: 1.3,
     flicker: { amount: 0.08, speed: 3 },
     glow: 3,
+  },
+  [LightsID.flare]: {
+    color: [255, 45, 38, 255],
+    radius: 1050,
+    intensity: 2.1,
+    falloff: 4.5,
+    flicker: { amount: 0.28, speed: 24 },
+    glow: 8,
+  },
+  [LightsID.driller]: {
+    color: [255, 200, 110, 255],
+    radius: 420,
+    intensity: 1.25,
+    falloff: 4.5,
+    flicker: { amount: 0.14, speed: 18 },
+    glow: 4,
+  },
+  [LightsID.pilot]: {
+    color: [110, 215, 255, 255],
+    radius: 540,
+    intensity: 1.5,
+    falloff: 4.5,
+    flicker: { amount: 0.08, speed: 14 },
+    glow: 5,
   },
 };

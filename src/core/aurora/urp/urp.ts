@@ -12,6 +12,7 @@ import EffectPass from "./passes/effectPass";
 import BloomPass from "./passes/bloomPass";
 import DiffusionPass from "./passes/diffusionPass";
 import BlurPass from "./passes/blurPass";
+import PreviewPass from "./passes/previewPass";
 import { BLOOM_DEFAULTS, postDraw } from "./draw/drawPost";
 import { lightDraw } from "./draw/drawLight";
 import { debug } from "@debug";
@@ -106,6 +107,7 @@ export default class URP extends RenderPreset<URPProps> {
       new EffectPass("screen"),
       new GuiPass(),
       new ScreenPas(),
+      new PreviewPass(),
     ];
   }
   info() {

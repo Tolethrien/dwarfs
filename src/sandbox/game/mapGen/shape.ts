@@ -12,8 +12,23 @@ export enum ShapeTile {
 // margin: the map's distance from the world's side and bottom edges, the band and the void live in it;
 // band: obsidian around everything that isn't the map, min always, up to max where the noise says so
 export const SHAPE = {
-  top: 2,
-  margin: { min: 3, base: 4, wave: 2, frequency: 0.04 },
+  top: {
+    min: 2,
+    base: 3,
+    wave: 5,
+    frequency: 0.055,
+    detail: { wave: 2.5, frequency: 0.16 },
+    cornerDrop: 4,
+    shaftFlat: 45,
+  },
+  margin: {
+    min: 3,
+    base: 7,
+    wave: 9,
+    frequency: 0.035,
+    detail: { wave: 4, frequency: 0.13 },
+    bump: { wave: 6, frequency: 0.09 },
+  },
   band: { min: 2, max: 3, frequency: 0.3 },
   // the shaft's column down the middle, nothing unbreakable may reach into it (with its obsidian
   // band): margin is the free rock left on each side of the shaft
@@ -37,7 +52,7 @@ export const SHAPE = {
     spread: 0.5,
     wobble: 0.2,
     reach: 0.4,
-    safeTop: 48,
+    safeTop: 130,
   },
   islands: {
     perBand: [
@@ -54,7 +69,7 @@ export const SHAPE = {
   },
 };
 
-const SALT = { left: 1000, right: 2000, bottom: 3000, band: 700, spikes: 1, islands: 2 };
+const SALT = { left: 1000, right: 2000, bottom: 3000, top: 4000, detail: 5000, bump: 6000, band: 700, spikes: 1, islands: 2 };
 
 const NEIGHBOURS = {
   four: [
@@ -115,18 +130,42 @@ export function generateShape(size: Size2D, seed: number) {
 function outline(grid: ShapeGrid, noise: Noise) {
   const width = grid.size.width;
   const height = grid.size.height;
+  const top = new Int32Array(width);
   const bottom = new Int32Array(width);
-  for (let gx = 0; gx < width; gx++) bottom[gx] = marginAt(noise, gx, SALT.bottom);
-  for (let gy = SHAPE.top; gy < height; gy++) {
-    const left = marginAt(noise, gy, SALT.left);
-    const right = marginAt(noise, gy, SALT.right);
-    for (let gx = left; gx < width - right; gx++) if (gy < height - bottom[gx]) grid.set(gx, gy, ShapeTile.map);
+  for (let gx = 0; gx < width; gx++) {
+    top[gx] = topAt(noise, width, gx);
+    bottom[gx] = marginAt(noise, gx, SALT.bottom);
   }
+  for (let gy = SHAPE.top.min; gy < height; gy++) {
+    const blend = Math.min(1, (gy - SHAPE.top.min) / 14);
+    const left = Math.round(SHAPE.band.min + blend * (marginAt(noise, gy, SALT.left) - SHAPE.band.min));
+    const right = Math.round(SHAPE.band.min + blend * (marginAt(noise, gy, SALT.right) - SHAPE.band.min));
+    for (let gx = left; gx < width - right; gx++) {
+      if (gy >= top[gx] && gy < height - bottom[gx]) grid.set(gx, gy, ShapeTile.map);
+    }
+  }
+}
+
+function topAt(noise: Noise, width: number, gx: number) {
+  const cfg = SHAPE.top;
+  const middle = width / 2;
+  const distFromCenter = Math.abs(gx - middle);
+  const halfWidth = width / 2;
+  const away = Math.max(0, Math.min(1, (distFromCenter - cfg.shaftFlat) / (halfWidth - cfg.shaftFlat)));
+  if (away <= 0) return cfg.min;
+  const wave = cfg.wave * noise.fractal1D((gx + SALT.top) * cfg.frequency, { octaves: 3 });
+  const detail = cfg.detail.wave * noise.fractal1D((gx + SALT.top + SALT.detail) * cfg.detail.frequency, { octaves: 2 });
+  const corner = cfg.cornerDrop * Math.pow(away, 3);
+  return Math.max(cfg.min, Math.round(cfg.min + away * (cfg.base - cfg.min + wave + detail) + corner));
 }
 
 function marginAt(noise: Noise, along: number, salt: number) {
   const margin = SHAPE.margin;
-  return Math.max(margin.min, Math.round(margin.base + margin.wave * noise.fractal1D((along + salt) * margin.frequency, { octaves: 3 })));
+  const main = margin.wave * noise.fractal1D((along + salt) * margin.frequency, { octaves: 3 });
+  const detail = margin.detail.wave * noise.fractal1D((along + salt + SALT.detail) * margin.detail.frequency, { octaves: 2 });
+  const bumpRaw = Math.max(0, noise.perlin1D((along + salt + SALT.bump) * margin.bump.frequency) - 0.25);
+  const bump = margin.bump.wave * (bumpRaw / 0.75) * (bumpRaw / 0.75);
+  return Math.max(margin.min, Math.round(margin.base + main + detail + bump));
 }
 
 function carveSideSpikes(grid: ShapeGrid, noise: Noise, random: SeededRandom) {
@@ -306,5 +345,30 @@ function buildBand(grid: ShapeGrid, noise: Noise) {
     const gy = Math.floor(index / width);
     const thick = step <= band.min || noise.perlin2D(gx * band.frequency + SALT.band, gy * band.frequency) > 0;
     if (thick) tiles[index] = ShapeTile.obsidian;
+  }
+
+  // solid obsidian from the surface floor down to the rock ceiling, plus plugging both top corners
+  const maxTop = Math.ceil(SHAPE.top.base + SHAPE.top.wave + SHAPE.top.detail.wave + SHAPE.top.cornerDrop + SHAPE.band.max + 2);
+  for (let gx = 0; gx < width; gx++) {
+    let firstMap = -1;
+    for (let gy = 0; gy <= maxTop && gy < grid.size.height; gy++) {
+      if (tiles[gx + gy * width] === ShapeTile.map) {
+        firstMap = gy;
+        break;
+      }
+    }
+    if (firstMap === -1) continue;
+    for (let gy = 0; gy < firstMap; gy++) tiles[gx + gy * width] = ShapeTile.obsidian;
+  }
+  const cornerRows = Math.min(grid.size.height, SHAPE.top.base + SHAPE.top.cornerDrop + 2);
+  for (let gy = 0; gy < cornerRows; gy++) {
+    for (let gx = 0; gx < width; gx++) {
+      if (tiles[gx + gy * width] !== ShapeTile.void) break;
+      tiles[gx + gy * width] = ShapeTile.obsidian;
+    }
+    for (let gx = width - 1; gx >= 0; gx--) {
+      if (tiles[gx + gy * width] !== ShapeTile.void) break;
+      tiles[gx + gy * width] = ShapeTile.obsidian;
+    }
   }
 }

@@ -25,12 +25,10 @@ export default class Building extends PragmaActor {
     super();
     this.id = props.id;
     this.transform.teleport(props.position.x, props.position.y);
-    if (props.place.base.y >= 0) {
-      this.addComponent(BuildFootprint, {
-        shape: boxShape(props.place.reserve),
-        showReserve: props.place.reserve,
-      });
-    }
+    this.addComponent(BuildFootprint, {
+      shape: boxShape(props.place.reserve),
+      showReserve: props.place.mode === "surface" ? undefined : props.place.reserve,
+    });
     this.addComponent(BuildingLook, { id: props.id, place: props.place });
     this.addComponent(Lamp, { light: BUILDINGS[props.id].light });
     this.addComponent(Revealer, { radius: BUILDINGS[props.id].reveal });

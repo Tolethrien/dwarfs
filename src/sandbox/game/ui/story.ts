@@ -3,77 +3,140 @@ import UINode from "@navi/node";
 import { Tweens } from "@navi/tween";
 import { auto, ph, pw, px, type Unit } from "@navi/units";
 import { COLOR } from "@axiom/color";
-import { UI_SHEET, UI_THEME } from "../content/ui";
+import { UI_THEME } from "../content/ui";
+import type { ObjectiveProgress } from "../quests/objective";
 import { button, runClicked } from "./elements/button";
+import { column } from "./elements/column";
+import { divider } from "./elements/divider";
+import { input } from "./elements/input";
+import { panelStyle } from "./elements/panel";
+import { row } from "./elements/row";
 import { text } from "./elements/text";
 import { paragraph } from "./elements/paragraph";
 import { UIWindow } from "./elements/window";
-import { input } from "./elements/input";
 import { UICurtain } from "./elements/curtain";
+import { formatObjectiveProgress, TRACKER_LOOK, trackerDivider, trackerObjectiveRow } from "./hud/quests";
 import { CoroutineAnswer } from "@engine/coroutines/coroutine";
 
-// fromBottom: the bar's bottom edge, in percent of the screen's height; fromTop: pixels from the top
-// edge for the bar over an open window; letterbox: the black strips over and under the view while the
-// player has no control; skip: the corner button's distance from the screen's top right
+// fromBottom: the offer button's bottom edge, in percent of the screen's height; letterbox: the
+// black strips over and under the view while the player has no control; skip: the corner button's
+// distance from the screen's top right; checklistTop: below the Skip button at top-right
 const STORY_UI = {
   popup: { width: 460, close: "Got it" },
+  directive: { width: 560, inputWidth: 320, maxLength: 24 },
   fromBottom: 25,
-  fromTop: 24,
   pulse: { amount: 0.04, ms: 1400 },
   letterbox: { height: 64, outMs: 500 },
   skip: { label: "Skip", margin: 16 },
-  letter: { width: 560, nameLength: 24 },
+  checklist: { top: 72, hintWidth: 230 },
 };
+
+export interface StoryChecklistItem {
+  readonly label: string;
+  done(): boolean;
+  progress?(): ObjectiveProgress | undefined;
+}
+
+export interface StoryChecklist {
+  readonly title: string;
+  readonly items: readonly StoryChecklistItem[];
+}
 
 export interface StoryPopup {
   title: string;
   lines: string[];
 }
 
-export interface StoryLetter {
+export interface StoryDirective {
   title: string;
+  salutation: string;
   lines: string[];
-  name: string;
-  sign: string;
+  divider: string;
+  prompt: string;
+  placeholder: string;
+  confirm: string;
+  defaultName: string;
+  maxLength?: number;
 }
 
-// top: while a window is open, the bottom bar would cover it
-export type HintPlace = "bottom" | "top";
-
 export default class StoryUI {
-  // the game opens in the dark, the intro brightens it
-  public readonly curtain = new UICurtain(true);
+  public readonly curtain: UICurtain;
   // its own, a fast-forwarded script would drop the shared one in the middle of the skip
   public readonly skipCurtain = new UICurtain(false);
-  private readonly bars: Record<HintPlace, UINode>;
-  private bar: UINode;
+  private readonly offerBar: UINode;
+  private readonly checklistPanel: UINode;
+  private readonly checklistBody: UINode;
+  private readonly titleCard: UINode;
   private letterbox: UINode[] = [];
   private readonly skip: UINode;
   private onSkip: (() => void) | undefined;
   private window: UIWindow | undefined;
+  private onWindowUpdate: (() => void) | undefined;
   // one over another window is run by that window's update
   private owned = false;
-  private letter: UIWindow | undefined;
+  private checklist: StoryChecklist | undefined;
+  private currentHint: string | undefined;
+  private checklistSignature = "";
 
-  constructor() {
+  constructor(startDark = false) {
+    this.curtain = new UICurtain(startDark);
     const skip = STORY_UI.skip;
     this.skip = Navi.append(
       new UINode({
         position: { x: px(skip.margin), y: px(skip.margin) },
         size: { width: auto(), height: auto() },
-        style: { anchorX: "end", anchorY: "start", backgroundColor: UI_THEME.colors.transparent, zIndex: 1 },
+        style: { anchorX: "end", anchorY: "start", backgroundColor: UI_THEME.colors.transparent, zIndex: 2 },
       }),
     );
     button(this.skip, skip.label, () => this.onSkip?.());
     this.skip.setActive(false);
-    this.bars = { bottom: createBar("end", ph(STORY_UI.fromBottom)), top: createBar("start", px(STORY_UI.fromTop)) };
-    this.bar = this.bars.bottom;
+    this.offerBar = createOfferBar(ph(STORY_UI.fromBottom));
+    this.checklistPanel = Navi.append(
+      new UINode({
+        position: { x: px(UI_THEME.spacing.screenMargin), y: px(STORY_UI.checklist.top) },
+        size: { width: px(TRACKER_LOOK.width), height: auto() },
+        input: "none",
+        style: {
+          anchorX: "end",
+          anchorY: "start",
+          zIndex: 2,
+          ...panelStyle("hud"),
+          layout: "stack",
+          direction: "col",
+          alignCross: "stretch",
+          gap: TRACKER_LOOK.questGap,
+        },
+      }),
+    );
+    this.checklistPanel.tags.add("story:checklist");
+    text(this.checklistPanel, "Objectives", {
+      color: UI_THEME.paper.inkRed,
+      size: UI_THEME.text.header,
+      font: UI_THEME.font.display,
+    });
+    this.checklistBody = column(this.checklistPanel, TRACKER_LOOK.itemGap);
+    this.checklistPanel.setActive(false);
+    this.titleCard = Navi.append(
+      new UINode({
+        position: { x: px(0), y: px(0) },
+        size: { width: auto(), height: auto() },
+        input: "ignore",
+        style: {
+          anchorX: "center",
+          anchorY: "center",
+          backgroundColor: UI_THEME.colors.transparent,
+          zIndex: 2,
+        },
+      }),
+    );
+    this.titleCard.setActive(false);
   }
 
   public update() {
+    this.onWindowUpdate?.();
     if (!this.owned) this.window?.update();
-    this.letter?.update();
-    runClicked(this.bar, this.skip);
+    runClicked(this.offerBar, this.skip);
+    this.syncChecklist();
   }
 
   public showSkip(onSkip: (() => void) | undefined) {
@@ -105,54 +168,109 @@ export default class StoryUI {
     return closed;
   }
 
-  public offer(label: string) {
-    this.show("bottom", false);
-    const pressed = new CoroutineAnswer<void>(() => this.hideBars(), label);
-    button(this.bar, label, () => pressed.give(), { big: true, pulse: STORY_UI.pulse, sprite: "red" });
-    return pressed;
-  }
-
-  // it can't be closed but by signing, with a name: the button or Enter; a skip leaves it unsigned
-  public showLetter(letter: StoryLetter) {
-    this.hideBars();
-    const signed = new CoroutineAnswer<string>(() => {
-      this.closeLetter();
-      return "";
-    }, "signature");
-    const window = new UIWindow({ kind: "modal", width: STORY_UI.letter.width, title: letter.title, required: true });
-    this.letter = window;
+  public directive(directive: StoryDirective) {
+    let signed = directive.defaultName;
+    const done = new CoroutineAnswer<string>(() => {
+      window.close();
+      return signed;
+    }, "directive");
+    const window = new UIWindow({
+      kind: "modal",
+      width: STORY_UI.directive.width,
+      title: directive.title,
+      paper: true,
+      dim: true,
+      blur: true,
+      required: true,
+      onClose: () => {
+        this.window = undefined;
+        this.onWindowUpdate = undefined;
+        done.give(signed);
+      },
+    });
+    this.window = window;
+    this.owned = false;
     const content = window.open();
-    for (const line of letter.lines) paragraph(content, line);
-    const trySign = (name: string) => {
-      if (name.trim().length === 0) {
-        field.play(Tweens.shake());
-        return;
-      }
-      this.closeLetter();
-      signed.give(name.trim());
+    const paper = UI_THEME.paper;
+    text(content, directive.salutation, {
+      color: paper.inkRed,
+      size: UI_THEME.text.header,
+      font: UI_THEME.font.display,
+    });
+    for (const line of directive.lines) paragraph(content, line, { color: paper.ink });
+    divider(content, directive.divider, true);
+    paragraph(content, directive.prompt, { color: paper.inkMuted });
+    const trySign = () => {
+      const trimmed = field.value.trim();
+      if (trimmed.length === 0) return;
+      signed = trimmed;
+      window.close();
     };
-    const field = input(content, {
-      placeholder: letter.name,
-      maxLength: STORY_UI.letter.nameLength,
+    const form = row(content, { align: "between" });
+    const field = input(form, {
+      placeholder: directive.placeholder,
+      maxLength: directive.maxLength ?? STORY_UI.directive.maxLength,
+      width: STORY_UI.directive.inputWidth,
+      paper: true,
       keepOnBlur: true,
       submit: trySign,
     });
-    button(content, letter.sign, () => trySign(field.value), { big: true, sprite: "red" });
-    return signed;
+    const confirm = button(form, directive.confirm, trySign, { sprite: "red", disabled: true });
+    this.onWindowUpdate = () => {
+      confirm.input = field.value.trim().length > 0 ? "absorb" : "disabled";
+    };
+    return done;
   }
 
-  public hint(line: string, place: HintPlace = "bottom") {
-    this.show(place, true);
-    text(this.bar, line, {
+  public offer(label: string) {
+    Navi.clear(this.offerBar);
+    this.offerBar.setActive(true);
+    const pressed = new CoroutineAnswer<void>(() => this.hideOffer(), label);
+    button(this.offerBar, label, () => pressed.give(), { big: true, pulse: STORY_UI.pulse, sprite: "red" });
+    return pressed;
+  }
+
+  public showTitle(line: string) {
+    Navi.clear(this.titleCard);
+    text(this.titleCard, line, {
       color: UI_THEME.paper.inkCream,
-      size: UI_THEME.text.bigButton,
+      size: UI_THEME.text.title,
       font: UI_THEME.font.display,
     });
+    this.titleCard.setActive(true);
+  }
+
+  public hideTitle() {
+    Navi.clear(this.titleCard);
+    this.titleCard.setActive(false);
+  }
+
+  public setChecklist(checklist: StoryChecklist | undefined) {
+    this.checklist = checklist;
+    this.checklistSignature = "";
+    this.syncChecklist();
+  }
+
+  public hint(line: string | undefined) {
+    if (this.currentHint === line) return;
+    this.currentHint = line;
+    this.checklistSignature = "";
+    this.syncChecklist();
   }
 
   public hide() {
-    this.closeLetter();
-    this.hideBars();
+    this.hideTitle();
+    this.hideOffer();
+    this.currentHint = undefined;
+    this.checklistSignature = "";
+    this.syncChecklist();
+  }
+
+  public clearChecklist() {
+    this.checklist = undefined;
+    this.currentHint = undefined;
+    this.checklistSignature = "";
+    this.syncChecklist();
   }
 
   public openLetterbox() {
@@ -178,61 +296,84 @@ export default class StoryUI {
   }
 
   public destroy() {
+    this.onWindowUpdate = undefined;
     this.window?.close();
-    this.closeLetter();
-    Navi.remove(this.bars.bottom, Navi.root);
-    Navi.remove(this.bars.top, Navi.root);
+    this.hideTitle();
+    Navi.remove(this.titleCard, Navi.root);
+    Navi.remove(this.offerBar, Navi.root);
+    Navi.remove(this.checklistPanel, Navi.root);
     Navi.remove(this.skip, Navi.root);
     for (const strip of this.letterbox) if (strip.parent) Navi.remove(strip, Navi.root);
     this.curtain.destroy();
     this.skipCurtain.destroy();
   }
 
-  private show(place: HintPlace, framed: boolean) {
-    this.hideBars();
-    this.bar = this.bars[place];
-    const sheet = UI_SHEET.hudBarLongA;
-    if (framed) {
-      this.bar.style.backgroundColor = COLOR.WHITE;
-      this.bar.style.backgroundImage = UI_SHEET.image;
-      this.bar.style.backgroundImageCrop = sheet.crop;
-      this.bar.style.backgroundImageSlice = sheet.slice;
-      this.bar.style.padding = { top: 13, right: 20, bottom: 13, left: 22 };
-    } else {
-      this.bar.style.backgroundColor = UI_THEME.colors.transparent;
-      this.bar.style.backgroundImage = undefined;
-      this.bar.style.padding = { top: 0, right: 0, bottom: 0, left: 0 };
-    }
-    this.bar.setActive(true);
+  private hideOffer() {
+    Navi.clear(this.offerBar);
+    this.offerBar.setActive(false);
   }
 
-  private hideBars() {
-    for (const bar of Object.values(this.bars)) {
-      Navi.clear(bar);
-      bar.setActive(false);
+  private syncChecklist() {
+    const visible = this.checklist !== undefined || this.currentHint !== undefined;
+    if (!visible) {
+      if (!this.checklistPanel.active) return;
+      Navi.clear(this.checklistBody);
+      this.checklistPanel.setActive(false);
+      this.checklistSignature = "";
+      Navi.markLayoutDirty();
+      return;
     }
+    const signature = this.buildChecklistSignature();
+    if (this.checklistPanel.active && signature === this.checklistSignature) return;
+    this.checklistSignature = signature;
+    this.renderChecklist();
   }
 
-  private closeLetter() {
-    this.letter?.close();
-    this.letter = undefined;
+  private buildChecklistSignature() {
+    let sig = `${this.checklist?.title ?? ""}|${this.currentHint ?? ""}|`;
+    if (this.checklist) {
+      for (const item of this.checklist.items) {
+        const progress = item.progress?.();
+        const progText = progress ? formatObjectiveProgress(progress) : "";
+        sig += `${item.done() ? "1" : "0"}:${progText}|`;
+      }
+    }
+    return sig;
+  }
+
+  private renderChecklist() {
+    Navi.clear(this.checklistBody);
+    this.checklistPanel.setActive(true);
+    if (this.checklist) {
+      text(this.checklistBody, this.checklist.title, {
+        color: UI_THEME.paper.ink,
+        size: TRACKER_LOOK.titleSize,
+        font: UI_THEME.font.display,
+      });
+      for (const item of this.checklist.items) {
+        trackerObjectiveRow(this.checklistBody, item.label, item.done(), item.progress?.());
+      }
+    }
+    if (this.currentHint !== undefined) {
+      if (this.checklist) trackerDivider(this.checklistBody);
+      paragraph(this.checklistBody, this.currentHint, {
+        color: UI_THEME.paper.inkRed,
+        maxWidth: STORY_UI.checklist.hintWidth,
+      });
+    }
+    Navi.markLayoutDirty();
   }
 }
 
-function createBar(anchorY: "start" | "end", y: Unit) {
-  const sheet = UI_SHEET.sectionBar;
+function createOfferBar(y: Unit) {
   const bar = Navi.append(
     new UINode({
       position: { x: px(0), y: y },
       size: { width: auto(), height: auto() },
       style: {
         anchorX: "center",
-        anchorY: anchorY,
-        backgroundColor: COLOR.WHITE,
-        backgroundImage: UI_SHEET.image,
-        backgroundImageCrop: sheet.crop,
-        backgroundImageSlice: sheet.slice,
-        padding: { top: 13, right: 20, bottom: 13, left: 22 },
+        anchorY: "end",
+        backgroundColor: UI_THEME.colors.transparent,
         layout: "stack",
         direction: "row",
         alignCross: "center",

@@ -1,7 +1,7 @@
 import PragmaSystem from "@pragma/system";
 import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
-import { BLOCKS, BlocksID } from "../../content/blocks";
+import { BLOCKS, BlocksID, isNatural } from "../../content/blocks";
 import { WORLD } from "../../sceneData";
 import type World from "../../world/world";
 import { startTile } from "../../world/shaftShape";
@@ -82,6 +82,11 @@ export default class Terrain extends PragmaSystem {
   // outside the map counts as a block (void), nothing flies out
   public isSolid(gx: number, gy: number) {
     return BLOCKS[this.world.getType(gx, gy)].solid;
+  }
+
+  public isIndestructible(gx: number, gy: number) {
+    if (!this.world.inside(gx, gy)) return true;
+    return this.isSolid(gx, gy) && this.strengthAt(gx, gy) === Infinity;
   }
 
   // a ball goes on through a block it breaks only if piercing (Pierce) or the hit is penetrateRatio
@@ -195,7 +200,28 @@ export default class Terrain extends PragmaSystem {
     this.events.terrain.deflected.emit({ gx: gx, gy: gy, type: type, ratio: ratio, hit: hit });
   }
 
+  public isLocked(gx: number, gy: number) {
+    return this.world.isLocked(gx, gy);
+  }
+
+  public canLock(gx: number, gy: number) {
+    if (!this.world.inside(gx, gy)) return false;
+    const type = this.world.getType(gx, gy);
+    return isNatural(type) && BLOCKS[type].solid && BLOCKS[type].str !== Infinity;
+  }
+
+  public setLocked(gx: number, gy: number, locked: boolean, force = false) {
+    if (!this.world.inside(gx, gy)) return;
+    if (locked && !force && !this.canLock(gx, gy)) return;
+    this.world.setLocked(gx, gy, locked);
+    if (locked && this.world.getDamage(gx, gy) > 0) {
+      this.world.setDamage(gx, gy, 0);
+      this.events.terrain.changed.emit({ gx: gx, gy: gy });
+    }
+  }
+
   private strengthAt(gx: number, gy: number) {
+    if (this.world.isLocked(gx, gy)) return Infinity;
     return BLOCKS[this.world.getType(gx, gy)].str;
   }
 

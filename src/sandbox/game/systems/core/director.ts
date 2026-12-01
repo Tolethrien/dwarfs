@@ -4,6 +4,7 @@ import { Camera } from "@engine/camera/camera";
 import type { ActionName } from "../../content/actions";
 import { SURFACE } from "../../content/surface";
 import { WORLD } from "../../sceneData";
+import { campBottomRow } from "../../world/campZone";
 import { startTile } from "../../world/shaftShape";
 import type World from "../../world/world";
 
@@ -13,7 +14,11 @@ export const DIRECTOR = {
   zoomLimits: { min: 0.0625, max: 4 },
 };
 
+export const CAMERA_ZONES = ["phase1", "all"] as const;
+export type CameraZone = (typeof CAMERA_ZONES)[number];
+
 export default class Director extends PragmaSystem {
+  public zone: CameraZone = "phase1";
   private readonly move: Position2D = { x: 0, y: 0 };
   private readonly world: World;
 
@@ -30,11 +35,17 @@ export default class Director extends PragmaSystem {
     const tile = startTile(this.world);
     const size = this.world.meta.tileInPixels;
     Camera.setPosition({ x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size });
-    const map = this.world.mapInPixels;
-    Camera.setBounds({ min: { x: 0, y: -SURFACE.height }, max: { x: map.width, y: map.height } });
+    this.setZone(this.zone);
     Camera.setZoomSmoothing(DIRECTOR.zoomSmoothing);
     // the first frame lands on the start zoom instead of gliding there
     Camera.snap();
+  }
+
+  public setZone(zone: CameraZone) {
+    this.zone = zone;
+    const map = this.world.mapInPixels;
+    const bottom = zone === "all" ? map.height : campBottomRow(this.world) * this.world.meta.tileInPixels;
+    Camera.setBounds({ min: { x: 0, y: -SURFACE.height }, max: { x: map.width, y: bottom } });
   }
 
   update(): void {

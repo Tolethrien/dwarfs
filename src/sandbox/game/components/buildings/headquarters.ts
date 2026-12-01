@@ -2,6 +2,8 @@ import PragmaComponent from "@pragma/component";
 import { assert } from "@axiom/utils";
 import type { Signal } from "@axiom/events";
 import GameEvents from "../../systems/core/gameEvents";
+import Phases from "../../systems/core/phases";
+import { PhaseID } from "../../content/phases";
 import { formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
 import { STRUCTURES } from "../../content/structures";
 import Storage from "../common/storage";
@@ -28,10 +30,10 @@ export interface HeadquartersSignals {
   shipped: Signal<StoneShipment>;
 }
 
-// levels: from level 1 on; subsidy: the Party's daily beer, until the mine stands on its own
+// levels: from level 1 on; subsidy: the Party's daily beer during Phase 1, until Phase 2 begins
 export const HEADQUARTERS = {
   levels: [{ shaft: 0 }, { cost: { [ResourcesID.ironBars]: 10, [ResourcesID.concrete]: 50 }, shaft: 90 }] as HeadquartersLevel[],
-  subsidy: { hour: 12, beer: 100, untilLevel: 2 },
+  subsidy: { hour: 12, beer: 100 },
   shipment: { hour: 20, stone: 2, beer: 1, step: 1 },
 };
 
@@ -58,10 +60,11 @@ export default class Headquarters extends PragmaComponent {
     const subsidy = HEADQUARTERS.subsidy;
     const shipment = HEADQUARTERS.shipment;
     const calendar = this.scene.getSystem(Calendar);
+    const phases = this.scene.getSystem(Phases);
     this.subsidy = calendar.alarm(
       { hour: subsidy.hour, everyDays: 1 },
       () => this.store.add(ResourcesID.beer, subsidy.beer),
-      { from: () => this.actor.getVisibility(), until: () => this.level >= subsidy.untilLevel },
+      { from: () => this.actor.getVisibility(), until: () => phases.isAtLeast(PhaseID.phase2) },
     );
     this.shipping = calendar.alarm(
       { hour: shipment.hour, everyDays: 1 },
@@ -117,11 +120,11 @@ export default class Headquarters extends PragmaComponent {
     return Math.min(this.shipment.daily, available);
   }
 
-  private changeShipDaily(step: -1 | 1) {
+  private changeShipDaily(step: number) {
     this.shipment.daily = Math.max(0, this.shipment.daily + step * HEADQUARTERS.shipment.step);
   }
 
-  private changeShipReserve(step: -1 | 1) {
+  private changeShipReserve(step: number) {
     this.shipment.reserve = Math.max(0, this.shipment.reserve + step * HEADQUARTERS.shipment.step);
   }
 

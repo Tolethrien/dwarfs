@@ -54,6 +54,7 @@ const STATES: Record<DwarfState, string> = {
 
 const TAVERN_UI = {
   width: 640,
+  height: 576,
   listHeight: 360,
   // both lists end at the same edge, the window's width without its padding, frame and scrollbar:
   // columns add up to 550 and 538 (the gaps and the row padding make up the rest)
@@ -65,6 +66,7 @@ export default class TavernUI {
   private readonly window = new UIWindow({
     kind: "docked",
     width: TAVERN_UI.width,
+    height: TAVERN_UI.height,
     title: "Tavern",
     paper: true,
     closeOnMove: closeOnCameraMove(),

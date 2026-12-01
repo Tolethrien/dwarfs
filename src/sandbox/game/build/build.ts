@@ -1,6 +1,9 @@
 import type PragmaScene from "@pragma/scene";
 import type { ResourceCost } from "../content/resources";
 import type { Stock } from "../components/common/storage";
+import type Buildings from "../systems/mine/buildings";
+import type Rails from "../systems/mine/rails";
+import type Stations from "../systems/mine/stations";
 import type Terrain from "../systems/world/terrain";
 import type World from "../world/world";
 import type BuildSpace from "./space";
@@ -43,6 +46,9 @@ export interface BuildContext {
   readonly tile: number;
   readonly space: BuildSpace;
   readonly store: Stock;
+  readonly buildings: Buildings;
+  readonly rails: Rails;
+  readonly stations: Stations;
   readonly layer: BuildLayer;
   readonly asking: boolean;
   readonly hoveredUi: boolean;
@@ -58,6 +64,7 @@ export interface BuildContext {
   confirmBuild(title: string, cost: ResourceCost, check: () => Refusal | undefined, build: () => void): void;
   confirmRemove(label: string, warning: string | undefined, check: () => string | undefined, remove: () => void): void;
   clearSelection(): void;
+  extraRules(): readonly BuildRule[];
 }
 
 export function checkRules<T extends Placement>(
@@ -66,6 +73,10 @@ export function checkRules<T extends Placement>(
   ctx: BuildContext,
 ): Refusal | undefined {
   for (const rule of rules) {
+    const refusal = rule.check(placement, ctx);
+    if (refusal !== undefined) return refusal;
+  }
+  for (const rule of ctx.extraRules()) {
     const refusal = rule.check(placement, ctx);
     if (refusal !== undefined) return refusal;
   }

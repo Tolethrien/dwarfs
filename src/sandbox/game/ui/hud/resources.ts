@@ -50,9 +50,11 @@ export default class ResourcesHud {
     );
     this.panel.tags.add("hud:resources");
     this.hamburger();
-    for (const id of RESOURCE_IDS.filter((id) => RESOURCES[id].category === undefined)) this.counter(id);
+    const visible = RESOURCE_IDS.filter((id) => !RESOURCES[id].hidden);
+    for (const id of visible.filter((id) => RESOURCES[id].category === undefined)) this.counter(id);
     for (const category of CATEGORIES) {
-      const ids = RESOURCE_IDS.filter((id) => RESOURCES[id].category === category);
+      const ids = visible.filter((id) => RESOURCES[id].category === category);
+      if (ids.length === 0) continue;
       const viewFrom = Math.min(...ids.map((id) => RESOURCES[id].viewFrom)) as ResourceView;
       this.shown.push({ node: divider(this.panel, RESOURCE_CATEGORIES[category], true), viewFrom: viewFrom });
       for (const id of ids) this.counter(id);

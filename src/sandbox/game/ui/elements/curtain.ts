@@ -19,6 +19,11 @@ export class UICurtain {
     this.node.setActive(dark);
   }
 
+  public snap(dark: boolean) {
+    this.node.stopAllTweens();
+    this.node.setActive(dark);
+  }
+
   public brighten(ms: number) {
     return this.node.play(Tweens.fadeOut(ms, undefined, () => this.node.setActive(false)));
   }

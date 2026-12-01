@@ -1,12 +1,19 @@
 import PragmaComponent from "@pragma/component";
+import type { Signal } from "@axiom/events";
 import { assert } from "@axiom/utils";
 import type { MainTraitsID, TraitsID } from "../../content/traits";
+import type GameEvents from "../../systems/core/gameEvents";
 import Effects from "./effects";
+
+export interface TraitsSignals {
+  traitAdded: Signal<TraitsID>;
+}
 
 interface TraitsProps {
   main: MainTraitsID;
   foreman: boolean;
   traits: TraitsID[];
+  events: GameEvents;
 }
 
 export default class Traits extends PragmaComponent {
@@ -14,11 +21,13 @@ export default class Traits extends PragmaComponent {
   public readonly foreman: boolean;
   private readonly owned: Set<TraitsID>;
   private readonly hoursLeft = new Map<TraitsID, number>();
+  private readonly events: GameEvents;
   constructor(internal: InternalPCProps, props: TraitsProps) {
     super(internal);
     this.main = props.main;
     this.foreman = props.foreman;
     this.owned = new Set(props.traits);
+    this.events = props.events;
   }
 
   public has(trait: TraitsID) {
@@ -30,6 +39,7 @@ export default class Traits extends PragmaComponent {
     if (hours === undefined) this.hoursLeft.delete(trait);
     else this.hoursLeft.set(trait, hours);
     this.effects().changed();
+    this.events.dwarfs.traitAdded.emit(trait);
   }
 
   public remove(trait: TraitsID) {

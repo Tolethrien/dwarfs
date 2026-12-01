@@ -173,16 +173,16 @@ export const UI_THEME = {
     gap: 4,
     zIndex: 105,
     padding: { top: 10, right: 12, bottom: 10, left: 12 },
+    visibleItems: 6,
+    barWidth: 10,
   },
   message: {
     seconds: 3,
     hold: 0.6,
   },
   buildMenu: {
-    top: 64,
-    panelGap: 54,
-    button: 36,
-    bars: { width: 18, height: 2, gap: 4 },
+    button: 34,
+    bars: { width: 16, height: 2, gap: 4 },
     slideMs: 200,
   },
   slot: {

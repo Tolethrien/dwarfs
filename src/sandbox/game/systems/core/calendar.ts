@@ -235,6 +235,10 @@ export default class Calendar extends PragmaSystem {
     this.advance();
   }
 
+  public restrictClock(allowed: readonly number[] | undefined) {
+    this.clock.setRestricted(allowed ? new Set(allowed) : undefined);
+  }
+
   private advance() {
     // a long frame can cross several full hours, each one still fires in order
     while (this.nextHour <= this.hours) {

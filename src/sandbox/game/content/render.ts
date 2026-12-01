@@ -18,6 +18,7 @@ export const SORT_ORDER = {
   debris: 0.51,
   sparks: 0.52,
   mist: 0.55,
+  barrier: 0.56,
   decoFront: 0.6,
   effects: 1,
 };

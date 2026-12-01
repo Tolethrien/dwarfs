@@ -12,6 +12,7 @@ import { table, tableWindowWidth, type TableColumn, type UITable } from "../elem
 import { text } from "../elements/text";
 
 const STATIONS_UI = {
+  windowHeight: 520,
   listHeight: 340,
   columns: [
     { title: "Station", width: 140 },
@@ -74,6 +75,7 @@ export function stationsPanel(stations: Stations, roster: Roster): PanelDef {
     label: "Stations",
     bar: "top",
     width: tableWindowWidth(STATIONS_UI.columns),
+    height: STATIONS_UI.windowHeight,
     badge: () => stations.waitingCount,
     onClose() {
       list = undefined;

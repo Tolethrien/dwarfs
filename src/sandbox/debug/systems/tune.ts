@@ -488,9 +488,6 @@ export default class TuneDebug extends PragmaSystem {
         ref(STRUCTURES.palisade, "hp", "STRUCTURES.palisade", "Palisade", "Hits a palisade takes"),
         ref(STRUCTURES.metalPalisade, "hp", "STRUCTURES.metalPalisade", "Metal palisade", "Hits a metal palisade takes"),
       ]),
-      tuned("Building", [
-        ref(STRUCTURES.buildings, "maxDepth", "STRUCTURES.buildings", "Deepest building (tiles)", "How deep under the surface a building may stand"),
-      ]),
     ]);
     tunePage("tune", "time", "Time", "How fast the game's clock runs.", () => [
       tuned("Calendar", [

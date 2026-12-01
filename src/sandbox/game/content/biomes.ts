@@ -2,12 +2,14 @@ import { BlocksID } from "./blocks";
 
 export enum BiomesID {
   none,
+  camp,
   overgrown,
   frozen,
 }
 
 export interface BiomeData {
   name: string;
+  starting?: boolean;
   tint?: RGB;
   ambient?: { color: RGB; level: number };
   replace: Partial<Record<BlocksID, BlocksID>>;
@@ -22,6 +24,14 @@ function allRocksTo(block: BlocksID): Partial<Record<BlocksID, BlocksID>> {
 }
 
 export const BIOMES: Partial<Record<BiomesID, BiomeData>> = {
+  [BiomesID.camp]: {
+    name: "Camp grotto",
+    starting: true,
+    tint: [248, 232, 210],
+    ambient: { color: [235, 200, 155], level: 0.22 },
+    replace: {},
+    extras: { chance: 0, blocks: [] },
+  },
   [BiomesID.overgrown]: {
     name: "Overgrown grotto",
     tint: [200, 235, 175],

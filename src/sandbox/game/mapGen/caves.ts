@@ -1,7 +1,7 @@
 import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
 import SeededRandom from "@axiom/seedRandom";
-import { BlocksID } from "../content/blocks";
+import { BLOCKS, BlocksID } from "../content/blocks";
 import { BiomesID } from "../content/biomes";
 import type World from "../world/world";
 
@@ -86,7 +86,7 @@ class CaveGrid {
     for (let gy = 0; gy < this.size.height; gy++)
       for (let gx = 0; gx < this.size.width; gx++) {
         const type = world.getType(gx, gy);
-        const takes = type !== BlocksID.void && type !== BlocksID.obsidian && type !== BlocksID.dirt;
+        const takes = BLOCKS[type].str !== Infinity && type !== BlocksID.dirt;
         if (takes) this.rock[gx + gy * this.size.width] = 1;
       }
   }

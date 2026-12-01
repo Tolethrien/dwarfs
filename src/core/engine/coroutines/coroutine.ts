@@ -1,5 +1,6 @@
 import Time from "../time";
 import { debug } from "@debug";
+import Easing, { type EasingName } from "@axiom/easing";
 import { Signal } from "@axiom/events";
 import { assert } from "@axiom/utils";
 
@@ -243,6 +244,40 @@ export default class Coroutine<Result = unknown> implements CoroutineWait {
         remaining = 0;
       },
       describe: () => `${Math.max(remaining, 0).toFixed(2)} s left`,
+    };
+  }
+  public tween(
+    seconds: number,
+    onUpdate: (progress: number) => void,
+    easing: EasingName = "linear",
+  ): CoroutineWait {
+    const ease = Easing[easing];
+    let elapsed = 0;
+    let finished = false;
+    return {
+      tick: (delta) => {
+        if (finished) return true;
+        if (seconds <= 0) {
+          finished = true;
+          onUpdate(1);
+          return true;
+        }
+        elapsed += delta;
+        const progress = Math.min(elapsed / seconds, 1);
+        onUpdate(ease(progress));
+        if (progress >= 1) {
+          finished = true;
+          return true;
+        }
+        return false;
+      },
+      skip: () => {
+        if (finished) return;
+        finished = true;
+        elapsed = seconds;
+        onUpdate(1);
+      },
+      describe: () => `tween ${Math.min(elapsed, seconds).toFixed(2)} / ${seconds.toFixed(2)} s`,
     };
   }
   public waitFrames(frames: number): CoroutineWait {

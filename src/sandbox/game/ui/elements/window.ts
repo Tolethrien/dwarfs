@@ -26,6 +26,8 @@ export interface CloseOnMove {
 export interface WindowOptions {
   kind: WindowKind;
   width: number;
+  height?: number;
+  top?: number;
   title?: TextContent;
   slot?: WindowSlot;
   offsetY?: number;
@@ -253,27 +255,31 @@ export class UIWindow {
       center: "center",
       bottomRight: "end",
     } as const;
-    const anchorY = {
+    const slotAnchorY = {
       left: "center",
       right: "center",
       center: "center",
       bottomRight: "end",
     } as const;
-    const posY =
-      this.slot === "bottomRight" ? margin + (this.options.offsetY ?? 0) : 0;
+    const anchorY = this.options.top !== undefined ? "start" : slotAnchorY[this.slot];
+    let posY = 0;
+    if (this.options.top !== undefined) posY = this.options.top;
+    else if (this.slot === "bottomRight") posY = margin + (this.options.offsetY ?? 0);
     const baseStyle = this.isPaper
       ? { backgroundColor: UI_THEME.colors.transparent }
       : panelStyle("window");
     const panelPad = this.isPaper
       ? { top: 12, right: 0, bottom: 0, left: 0 }
       : { top: 0, right: 0, bottom: 0, left: 0 };
+    const minHeight = !this.isPaper && this.options.height !== undefined ? px(this.options.height) : auto();
     return new UINode({
       focusable: true,
       position: { x: px(this.slot === "center" ? 0 : margin), y: px(posY) },
       size: { width: px(this.options.width), height: auto() },
+      minSize: { width: px(this.options.width), height: minHeight },
       style: {
         anchorX: anchorX[this.slot],
-        anchorY: anchorY[this.slot],
+        anchorY: anchorY,
         ...baseStyle,
         padding: panelPad,
         layout: "stack",
@@ -355,8 +361,10 @@ export class UIWindow {
   }
 
   private createPaperBody() {
+    const minHeight = this.options.height !== undefined ? px(this.options.height) : auto();
     return new UINode({
       size: { width: pw(100), height: auto() },
+      minSize: { width: pw(100), height: minHeight },
       style: {
         backgroundColor: COLOR.WHITE,
         backgroundImage: UI_SHEET.image,

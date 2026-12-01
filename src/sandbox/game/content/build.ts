@@ -1,16 +1,21 @@
 import type { BuildTool } from "../build/build";
 import {
   buildingTool,
+  crackLauncherTool,
   jointTool,
   railTool,
+  shaftLauncherTool,
   shaftSegmentTool,
   stationTool,
   structureTool,
 } from "../build/blueprints";
+import { lockRockTool } from "../build/tools/lockRock";
 import type { BuildLayer } from "../build/space";
 import type Condition from "../conditions/condition";
 import { hasPlan } from "../conditions/hasPlan";
 import { hqLevel } from "../conditions/hqLevel";
+import { phaseAtLeast } from "../conditions/phaseAtLeast";
+import { PhaseID } from "./phases";
 import { ResourcesID, type ResourceCost } from "./resources";
 import { BuildingsID, STRUCTURES } from "./structures";
 
@@ -25,40 +30,38 @@ export enum BuildCategoryID {
 
 export interface BuildCategoryData {
   title: string;
-  short: string;
   layer: BuildLayer;
   requires?: Condition;
 }
 
 export const BUILD_CATEGORIES: Record<BuildCategoryID, BuildCategoryData> = {
-  [BuildCategoryID.shafts]: { title: "Shafts", short: "Sh", layer: "main" },
-  [BuildCategoryID.buildings]: { title: "Buildings", short: "Bu", layer: "main" },
-  [BuildCategoryID.transport]: {
-    title: "Transport",
-    short: "Tr",
-    layer: "main",
-    requires: hasPlan("railway", "Research Railway in AGH"),
-  },
-  [BuildCategoryID.other]: { title: "Other", short: "Ot", layer: "main" },
+  [BuildCategoryID.shafts]: { title: "Shafts", layer: "main" },
+  [BuildCategoryID.buildings]: { title: "Buildings", layer: "main" },
+  [BuildCategoryID.transport]: { title: "Transport", layer: "main" },
+  [BuildCategoryID.other]: { title: "Other", layer: "main" },
 };
 
 export enum BuildElementID {
   shaft20,
   shaft30,
+  shaftLauncher,
+  crackLauncher,
   tavern,
   brewery,
   smelter,
+  market,
+  agh,
   station,
   rail,
   shaftJoint,
   palisade,
   metalPalisade,
+  lockRock,
 }
 
 export interface BuildElementData {
   category: BuildCategoryID;
   title: string;
-  short: string;
   cost: ResourceCost;
   requires?: Condition;
   tool: BuildTool;
@@ -67,37 +70,51 @@ export interface BuildElementData {
 const COSTS = {
   shaft20: { [ResourcesID.stone]: 200, [ResourcesID.beer]: 50 } as ResourceCost,
   shaft30: { [ResourcesID.stone]: 350, [ResourcesID.beer]: 80 } as ResourceCost,
+  shaftLauncher: { [ResourcesID.stone]: 20 } as ResourceCost,
+  crackLauncher: { [ResourcesID.stone]: 30 } as ResourceCost,
   tavern: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
   brewery: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
   smelter: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
+  market: { [ResourcesID.stone]: 50, [ResourcesID.wood]: 20 } as ResourceCost,
+  agh: { [ResourcesID.stone]: 100, [ResourcesID.ironBars]: 5 } as ResourceCost,
   station: { [ResourcesID.stone]: 150, [ResourcesID.beer]: 30 } as ResourceCost,
   rail: { [ResourcesID.stone]: 5 } as ResourceCost,
   shaftJoint: { [ResourcesID.stone]: 20 } as ResourceCost,
-  palisade: { [ResourcesID.ironOre]: 20, [ResourcesID.wood]: 10 } as ResourceCost,
+  palisade: { [ResourcesID.wood]: 5 } as ResourceCost,
   metalPalisade: { [ResourcesID.ironBars]: 15, [ResourcesID.stone]: 10 } as ResourceCost,
 };
 
 export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   [BuildElementID.shaft20]: {
     category: BuildCategoryID.shafts,
-    title: "Shaft, 20 tiles deeper",
-    short: "20",
+    title: "Shaft +20",
     cost: COSTS.shaft20,
-    requires: hqLevel(2),
-    tool: shaftSegmentTool(20, "Shaft, 20 tiles deeper", COSTS.shaft20),
+    requires: phaseAtLeast(PhaseID.phase2),
+    tool: shaftSegmentTool(20, "Shaft +20", COSTS.shaft20),
   },
   [BuildElementID.shaft30]: {
     category: BuildCategoryID.shafts,
-    title: "Shaft, 30 tiles deeper",
-    short: "30",
+    title: "Shaft +30",
     cost: COSTS.shaft30,
-    requires: hqLevel(2),
-    tool: shaftSegmentTool(30, "Shaft, 30 tiles deeper", COSTS.shaft30),
+    requires: phaseAtLeast(PhaseID.phase2),
+    tool: shaftSegmentTool(30, "Shaft +30", COSTS.shaft30),
+  },
+  [BuildElementID.shaftLauncher]: {
+    category: BuildCategoryID.shafts,
+    title: "Shaft launcher",
+    cost: COSTS.shaftLauncher,
+    tool: shaftLauncherTool("Shaft launcher", COSTS.shaftLauncher),
+  },
+  [BuildElementID.crackLauncher]: {
+    category: BuildCategoryID.shafts,
+    title: "Crack launcher",
+    cost: COSTS.crackLauncher,
+    requires: phaseAtLeast(PhaseID.phase2),
+    tool: crackLauncherTool("Crack launcher", COSTS.crackLauncher),
   },
   [BuildElementID.tavern]: {
     category: BuildCategoryID.buildings,
     title: "Tavern",
-    short: "Ta",
     cost: COSTS.tavern,
     requires: hqLevel(1),
     tool: buildingTool(BuildingsID.tavern, "Tavern", COSTS.tavern),
@@ -105,47 +122,53 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   [BuildElementID.brewery]: {
     category: BuildCategoryID.buildings,
     title: "Brewery",
-    short: "Br",
     cost: COSTS.brewery,
-    requires: hqLevel(2),
+    requires: phaseAtLeast(PhaseID.phase2),
     tool: buildingTool(BuildingsID.brewery, "Brewery", COSTS.brewery),
   },
   [BuildElementID.smelter]: {
     category: BuildCategoryID.buildings,
     title: "Smelter",
-    short: "Sm",
     cost: COSTS.smelter,
     requires: hqLevel(1),
     tool: buildingTool(BuildingsID.smelter, "Smelter", COSTS.smelter),
   },
+  [BuildElementID.market]: {
+    category: BuildCategoryID.buildings,
+    title: "Market",
+    cost: COSTS.market,
+    requires: hqLevel(2),
+    tool: buildingTool(BuildingsID.market, "Market", COSTS.market),
+  },
+  [BuildElementID.agh]: {
+    category: BuildCategoryID.buildings,
+    title: "AGH",
+    cost: COSTS.agh,
+    requires: hqLevel(1),
+    tool: buildingTool(BuildingsID.agh, "AGH", COSTS.agh),
+  },
   [BuildElementID.station]: {
     category: BuildCategoryID.transport,
     title: "Station",
-    short: "St",
     cost: COSTS.station,
-    requires: hasPlan("railway", "Research Railway in AGH"),
+    requires: hasPlan("station", "Research Mining Stations in AGH"),
     tool: stationTool("Station", COSTS.station),
   },
   [BuildElementID.rail]: {
     category: BuildCategoryID.transport,
-    title: "Rail, a tile",
-    short: "Ra",
+    title: "Rail",
     cost: COSTS.rail,
-    requires: hasPlan("railway", "Research Railway in AGH"),
     tool: railTool(COSTS.rail),
   },
   [BuildElementID.shaftJoint]: {
     category: BuildCategoryID.transport,
     title: "Shaft joint",
-    short: "Jo",
     cost: COSTS.shaftJoint,
-    requires: hasPlan("railway", "Research Railway in AGH"),
     tool: jointTool("Shaft joint", COSTS.shaftJoint),
   },
   [BuildElementID.palisade]: {
     category: BuildCategoryID.other,
     title: "Palisade",
-    short: "Pa",
     cost: COSTS.palisade,
     requires: hasPlan("palisade", "Needs palisade plans from the Party"),
     tool: structureTool({
@@ -161,7 +184,6 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   [BuildElementID.metalPalisade]: {
     category: BuildCategoryID.other,
     title: "Metal palisade",
-    short: "MP",
     cost: COSTS.metalPalisade,
     requires: hasPlan("metalPalisade", "Research Reinforced Palisade in AGH"),
     tool: structureTool({
@@ -173,6 +195,12 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
       hp: STRUCTURES.metalPalisade.hp,
       look: STRUCTURES.metalPalisade.look,
     }),
+  },
+  [BuildElementID.lockRock]: {
+    category: BuildCategoryID.other,
+    title: "Lock rock",
+    cost: {},
+    tool: lockRockTool(),
   },
 };
 

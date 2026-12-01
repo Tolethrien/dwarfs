@@ -7,6 +7,7 @@ import {
   type GlossaryEntryData,
   type GlossarySubcategoryID,
 } from "../../content/glossary";
+import { isIntroEnabled } from "../../content/events/storyEvents";
 import { WORLD } from "../../sceneData";
 import { toast } from "../../ui/elements/toast";
 import type World from "../../world/world";
@@ -16,6 +17,7 @@ export default class Glossary extends PragmaSystem {
   private readonly unlocked = new Set<string>();
   private readonly unread = new Set<string>();
   private readonly world: World;
+  public enabled = !isIntroEnabled();
   public version = 0;
 
   constructor(internal: InternalPSProps) {
@@ -56,9 +58,25 @@ export default class Glossary extends PragmaSystem {
         if (entry.unlock?.kind === "plan" && entry.unlock.plan === plan) this.unlock(entry.id);
       }
     });
+    this.connect(events.dwarfs.enlisted, (main) => {
+      for (const entry of GLOSSARY_ENTRIES) {
+        if (entry.unlock?.kind === "class" && entry.unlock.main === main) this.unlock(entry.id);
+      }
+    });
+    this.connect(events.dwarfs.traitAdded, (trait) => {
+      for (const entry of GLOSSARY_ENTRIES) {
+        if (entry.unlock?.kind === "trait" && entry.unlock.trait === trait) this.unlock(entry.id);
+      }
+    });
+    this.connect(events.buildings.built, (building) => {
+      for (const entry of GLOSSARY_ENTRIES) {
+        if (entry.unlock?.kind === "building" && entry.unlock.building === building) this.unlock(entry.id);
+      }
+    });
   }
 
   public unlock(id: string) {
+    if (!this.enabled) return;
     const entry = GLOSSARY_BY_ID[id];
     if (!entry || this.unlocked.has(id)) return;
     this.unlocked.add(id);

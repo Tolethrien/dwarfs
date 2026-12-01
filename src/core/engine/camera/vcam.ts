@@ -73,6 +73,8 @@ export class Vcam {
   private releaseTime: number;
   private releaseAnnounced = false;
   private center: VcamTrack<Position2D> | null = null;
+  private followTarget: CameraTarget | null = null;
+  private followSmoothing = 0;
   private zoom: VcamTrack<number> | null = null;
   private zoomAnchor: CameraTarget | null = null;
   // the anchor on screen, view units from the center: where it starts and where it lands
@@ -95,10 +97,22 @@ export class Vcam {
 
   public moveTo(point: Position2D, move: Partial<VcamMove> = {}): VcamHandle {
     this.zoomAnchor = null;
+    this.followTarget = null;
     this.center = this.startTrack(this.center, { ...this.view.center }, { ...point }, move);
     return this.center;
   }
-  // the later of moveTo and an anchored zoomTo owns the center, the other one gives it up
+  public follow(target: CameraTarget, smoothing = 0) {
+    if (this.releasing) return;
+    Vcam.interrupt(this.center);
+    this.center = null;
+    this.zoomAnchor = null;
+    this.followTarget = target;
+    this.followSmoothing = smoothing;
+  }
+  public stopFollow() {
+    this.followTarget = null;
+  }
+  // the later of moveTo, follow and an anchored zoomTo owns the center, the other one gives it up
   public zoomTo(level: number, options: Partial<VcamMove & VcamZoomOptions> = {}): VcamHandle {
     const { at, offset, ...move } = options;
     this.zoom = this.startTrack(this.zoom, this.view.zoom, level, move);
@@ -106,6 +120,7 @@ export class Vcam {
     if (at !== undefined) {
       Vcam.interrupt(this.center);
       this.center = null;
+      this.followTarget = null;
       const point = typeof at === "function" ? at() : at;
       this.anchorFrom.x = (point.x - this.view.center.x) * this.view.zoom;
       this.anchorFrom.y = (point.y - this.view.center.y) * this.view.zoom;
@@ -122,6 +137,7 @@ export class Vcam {
     Vcam.interrupt(this.center);
     Vcam.interrupt(this.zoom);
     this.center = null;
+    this.followTarget = null;
     this.zoom = null;
     this.zoomAnchor = null;
   }
@@ -180,6 +196,11 @@ export class Vcam {
       this.view.center.x = AxiomMath.lerp(center.from.x, center.to.x, eased);
       this.view.center.y = AxiomMath.lerp(center.from.y, center.to.y, eased);
       if (center.done) this.center = null;
+    } else if (this.followTarget !== null) {
+      const point = typeof this.followTarget === "function" ? this.followTarget() : this.followTarget;
+      const factor = AxiomMath.damp(this.followSmoothing, delta);
+      this.view.center.x = AxiomMath.lerp(this.view.center.x, point.x, factor);
+      this.view.center.y = AxiomMath.lerp(this.view.center.y, point.y, factor);
     }
     const zoom = this.zoom;
     if (zoom !== null) {

@@ -8,7 +8,7 @@ import Travel, { type RoutePoint } from "../../components/common/travel";
 import { BuildingsID, STRUCTURES } from "../../content/structures";
 import { laneX, shaftColumns } from "../../world/shaftShape";
 import { stationFootprint, stationRailEnds } from "../../world/stationShape";
-import { buildingSprite, type BuildingPlace, type ShaftSide } from "../../world/buildingShape";
+import { buildingRailEnds, buildingSprite, type BuildingPlace, type ShaftSide } from "../../world/buildingShape";
 import GameEvents from "../core/gameEvents";
 import Terrain from "../world/terrain";
 import Rails, { type RailStart } from "./rails";
@@ -37,6 +37,7 @@ interface Network {
 export interface StationPlace {
   body: Box;
   atShaft: boolean;
+  shaftWall?: ShaftSide;
 }
 
 export interface NetworkStop {
@@ -44,10 +45,11 @@ export interface NetworkStop {
   place: StationPlace;
 }
 
-// in tiles: where a ride comes out of a building onto its deck
+// in tiles: where a ride comes out of a building onto its deck (or rail body when freestanding)
 interface BuildingDoor {
   tile: Position2D;
   side: ShaftSide;
+  body?: Box;
 }
 
 export type RideGoal =
@@ -77,6 +79,8 @@ interface Entry {
 
 export default class Transport extends PragmaSystem {
   private readonly doors = new Map<BuildingsID, BuildingDoor>();
+  private readonly surface = new Set<BuildingsID>();
+  private readonly connectedCache = new Map<BuildingsID | Station, boolean>();
   private readonly departures = new Map<Station | BuildingsID, Departure[]>();
   private readonly riding = new Set<PragmaActor>();
   // rails or tiles changed this frame: the rides check the way to their next node once, in the next
@@ -90,8 +94,13 @@ export default class Transport extends PragmaSystem {
     this.terrain = this.scene.getSystem(Terrain);
     this.rails = this.scene.getSystem(Rails);
     const events = this.scene.getSystem(GameEvents);
-    this.connect(events.rails.changed, () => (this.networkChanged = true));
-    this.connect(events.terrain.changed, () => (this.networkChanged = true));
+    const onNetworkChanged = () => {
+      this.networkChanged = true;
+      this.connectedCache.clear();
+    };
+    this.connect(events.rails.changed, onNetworkChanged);
+    this.connect(events.terrain.changed, onNetworkChanged);
+    this.connect(events.buildings.changed, () => this.connectedCache.clear());
   }
 
   update(): void {
@@ -106,14 +115,72 @@ export default class Transport extends PragmaSystem {
   }
 
   public setDoor(id: BuildingsID, place: BuildingPlace | undefined) {
+    this.connectedCache.clear();
+    if (!place) {
+      this.doors.delete(id);
+      this.surface.delete(id);
+      return;
+    }
+    if (place.mode === "surface") this.surface.add(id);
+    else this.surface.delete(id);
+    if (place.mode === "free") {
+      this.doors.set(id, { tile: stopOf(place.base), side: place.side, body: place.base });
+      return;
+    }
     const tile = this.terrain.tile;
-    const door = place && buildingSprite(id, place, tile).door;
-    if (door && place) this.doors.set(id, { tile: { x: door.x / tile, y: door.y / tile }, side: place.side });
+    const door = buildingSprite(id, place, tile).door;
+    if (door) this.doors.set(id, { tile: { x: door.x / tile, y: door.y / tile }, side: place.side });
     else this.doors.delete(id);
   }
 
   public hasDoor(id: BuildingsID) {
     return this.doors.has(id);
+  }
+
+  public isConnected(target: BuildingsID | Station): boolean {
+    const cached = this.connectedCache.get(target);
+    if (cached !== undefined) return cached;
+    const connected = this.computeConnected(target);
+    this.connectedCache.set(target, connected);
+    return connected;
+  }
+
+  private computeConnected(target: BuildingsID | Station): boolean {
+    if (typeof target === "number") {
+      if (this.surface.has(target)) return true;
+      const door = this.doors.get(target);
+      if (!door) return false;
+      if (door.body === undefined) return true;
+      return this.canReach(BuildingsID.headquarters, target);
+    }
+    const place = this.placeOf(target);
+    if (!place) return false;
+    if (place.atShaft || place.shaftWall !== undefined) return true;
+    return this.canReach(BuildingsID.headquarters, target);
+  }
+
+  public canReach(from: Station | BuildingsID, to: Station | BuildingsID): boolean {
+    if (typeof from === "number" && typeof to === "number") {
+      if (from === to) return this.doors.has(from);
+      const fromDoor = this.doors.get(from);
+      const toDoor = this.doors.get(to);
+      return fromDoor !== undefined && toDoor !== undefined && this.doorToDoor(fromDoor, toDoor) !== undefined;
+    }
+    if (typeof from === "number" && typeof to !== "number") {
+      const door = this.doors.get(from);
+      const station = this.placeOf(to);
+      return door !== undefined && station !== undefined && this.toStation(door, station) !== undefined;
+    }
+    if (typeof from !== "number" && typeof to === "number") {
+      const door = this.doors.get(to);
+      const station = this.placeOf(from);
+      return door !== undefined && station !== undefined && this.toDoor(door, station) !== undefined;
+    }
+    const start = this.placeOf(from as Station);
+    const end = this.placeOf(to as Station);
+    if (!start || !end) return false;
+    const starts = stationRailEnds(start.body).map((corner) => ({ corner: corner, cost: 0 }));
+    return this.railsToStations({ x: 0, y: 0 }, starts, [end]) !== undefined;
   }
 
   public send(actor: PragmaActor, from: RideFrom, order: RideOrder) {
@@ -250,7 +317,9 @@ export default class Transport extends PragmaSystem {
     const stops = this.stops();
     const shaft = stops.find((stop) => stop.place.atShaft);
     assert(shaft !== undefined, "No station at the shaft's bottom");
-    return { shaftStation: shaft.place.body, bodies: stops.map((stop) => stop.place.body) };
+    const railStations = stops.filter((stop) => stop.place.shaftWall === undefined).map((stop) => stop.place.body);
+    const buildingBodies = [...this.doors.values()].flatMap((door) => (door.body ? [door.body] : []));
+    return { shaftStation: shaft.place.body, bodies: [...railStations, ...buildingBodies] };
   }
 
   private placeOf(station: Station) {
@@ -261,13 +330,18 @@ export default class Transport extends PragmaSystem {
     if (from === "here") {
       assert(goal.to === "building" && goal.leaving !== undefined, "A ride from where it stands goes only home from the mine");
       const station = this.placeOf(goal.leaving);
-      return station && this.home(actor.transform.getPosition(), station);
+      return station && this.home(actor.transform.getPosition(), station, goal.id);
     }
     if (typeof from === "number") {
-      assert(goal.to === "station", `A ride out of ${BuildingsID[from]} goes only to a station`);
       const door = this.doors.get(from);
+      if (!door) return undefined;
+      if (goal.to === "building") {
+        const target = this.doors.get(goal.id);
+        return target && this.doorToDoor(door, target);
+      }
+      assert(goal.to === "station", `A ride out of ${BuildingsID[from]} needs a station or building goal`);
       const station = this.placeOf(goal.station);
-      return door && station && this.toStation(door, station);
+      return station && this.toStation(door, station);
     }
     assert(goal.to === "building", "A ride out of a station goes only to a building");
     const door = this.doors.get(goal.id);
@@ -275,22 +349,51 @@ export default class Transport extends PragmaSystem {
     return door && station && this.toDoor(door, station);
   }
 
+  private doorToDoor(from: BuildingDoor, to: BuildingDoor): RoutePoint[] | undefined {
+    const size = this.terrain.tile;
+    if (from.body !== undefined) {
+      const starts = buildingRailEnds(from.body).map((end) => ({ corner: end, cost: 0 }));
+      const origin = { x: from.tile.x * size, y: from.tile.y * size };
+      return this.railsToDoor(origin, starts, to);
+    }
+    if (to.body !== undefined) {
+      const lane = this.randomLane();
+      const tail = this.fromLane({ x: lane, y: from.tile.y }, { body: to.body, atShaft: false });
+      return tail && [...this.outOfDoor(from, lane), ...tail];
+    }
+    const lane = this.randomLane();
+    const into = reversed(this.outOfDoor(to, lane));
+    into[0].speed = TRAVEL.lane * size;
+    return [...this.outOfDoor(from, lane), ...into];
+  }
+
   // from the station's stop to the building's door
   private toDoor(door: BuildingDoor, station: StationPlace): RoutePoint[] | undefined {
+    if (door.body !== undefined) {
+      const way = this.toStation(door, station);
+      return way && reversed(way);
+    }
     const lane = this.randomLane();
     const tail = this.fromLane({ x: lane, y: door.tile.y }, station);
     return tail && reversed([...this.outOfDoor(door, lane), ...tail]);
   }
 
   private toStation(door: BuildingDoor, station: StationPlace): RoutePoint[] | undefined {
+    if (door.body !== undefined) {
+      const starts = buildingRailEnds(door.body).map((end) => ({ corner: end, cost: 0 }));
+      const size = this.terrain.tile;
+      const origin = { x: door.tile.x * size, y: door.tile.y * size };
+      if (station.shaftWall !== undefined) return this.railsToShaftWall(origin, starts, station);
+      return this.railsToStations(origin, starts, [station])?.route;
+    }
     const lane = this.randomLane();
     const route = this.outOfDoor(door, lane);
     const tail = this.fromLane({ x: lane, y: door.tile.y }, station);
     return tail && [...route, ...tail];
   }
 
-  private home(from: Position2D, station: StationPlace): RoutePoint[] | undefined {
-    const door = this.doors.get(BuildingsID.tavern);
+  private home(from: Position2D, station: StationPlace, id: BuildingsID): RoutePoint[] | undefined {
+    const door = this.doors.get(id);
     const back = door && this.toDoor(door, station);
     if (!back) return undefined;
     const tunnels = this.tunnelsTo(from, station.body);
@@ -325,13 +428,14 @@ export default class Transport extends PragmaSystem {
     if (goal.to === "building") {
       const inMine = route.slice(next).some((point) => point.leg.kind === "tunnel");
       const leaving = goal.leaving && this.placeOf(goal.leaving);
-      if (inMine && leaving) return this.home(at, leaving);
+      if (inMine && leaving) return this.home(at, leaving, goal.id);
     }
     if (goal.to === "station") {
       const station = this.placeOf(goal.station);
       if (!station) return undefined;
       const onRails = route.slice(0, next).some((point) => isOnCorner(point.position, this.terrain.tile));
-      if (!onRails) return this.laneToStation(at, route, next, station);
+      const hasLane = route.some((point) => point.leg.kind === "lane");
+      if (!onRails && hasLane) return this.laneToStation(at, route, next, station);
     }
     return this.viaRails(at, this.cornersAround(at, route, next), goal);
   }
@@ -371,7 +475,11 @@ export default class Transport extends PragmaSystem {
     const at = route[index].position;
     if (leg.kind === "rail") return this.canStep(cornerOf(before, tile), cornerOf(at, tile), network);
     if (leg.kind === "joint") return this.rails.workingJoints.some((joint) => isSame(joint.tile, leg.tile));
-    if (leg.kind === "station") return network.bodies.some((body) => isSameBox(body, leg.body));
+    if (leg.kind === "station")
+      return (
+        network.bodies.some((body) => isSameBox(body, leg.body)) ||
+        this.stops().some((stop) => isSameBox(stop.place.body, leg.body))
+      );
     if (leg.kind === "tunnel")
       return Grid.hasLineOfSight(toTiles(before, tile), toTiles(at, tile), (x, y) => !this.terrain.isSolid(x, y));
     return true;
@@ -453,26 +561,12 @@ export default class Transport extends PragmaSystem {
   }
 
   private railsToDoor(at: Position2D, starts: RailStart[], door: BuildingDoor) {
-    const network = this.network;
-    const lane = this.randomLane();
-    const entries = this.entries(lane, door.tile.y, network.shaftStation);
-    const corners = this.rails.route(
-      starts,
-      entries.map((entry) => entry.start),
-      linksOf(network),
-    );
-    if (!corners) return undefined;
-    const exit = entries.find((entry) => isSame(entry.start.corner, corners[corners.length - 1]));
-    assert(exit !== undefined, "The rails' route ends off every entry");
-    const way: RoutePoint[] = [here(at), ...this.alongRails(corners, FREE_LEG)];
-    if (exit.joint) {
-      way.push(this.point({ x: this.wallOf(exit.joint), y: exit.row }, TRAVEL.walk, { kind: "joint", tile: exit.joint.tile }));
-      way.push(this.point({ x: lane, y: exit.row }, TRAVEL.walk, FREE_LEG));
-    } else {
-      const body = network.shaftStation;
-      way.push(this.point(stopOf(body), TRAVEL.walk, { kind: "station", body: body }));
-      way.push(this.point({ x: lane, y: body.y }, TRAVEL.walk, FREE_LEG));
+    if (door.body !== undefined) {
+      return this.railsToStations(at, starts, [{ body: door.body, atShaft: false }])?.route;
     }
+    const lane = this.randomLane();
+    const way = this.railsToShaft(at, starts, lane, door.tile.y);
+    if (!way) return undefined;
     const into = reversed(this.outOfDoor(door, lane));
     into[0].speed = TRAVEL.lane * this.terrain.tile;
     return [...way, ...into];
@@ -498,6 +592,39 @@ export default class Transport extends PragmaSystem {
     return through || this.rails.canRide(from, to);
   }
 
+  private railsToShaftWall(at: Position2D, starts: RailStart[], station: StationPlace) {
+    const lane = this.randomLane();
+    const stop = stopOf(station.body);
+    const way = this.railsToShaft(at, starts, lane, stop.y);
+    if (!way) return undefined;
+    way.push(this.point({ x: lane, y: stop.y }, TRAVEL.lane, LANE_LEG));
+    way.push(this.point(stop, TRAVEL.walk, { kind: "station", body: station.body }));
+    return way;
+  }
+
+  private railsToShaft(at: Position2D, starts: RailStart[], lane: number, targetRow: number) {
+    const network = this.network;
+    const entries = this.entries(lane, targetRow, network.shaftStation);
+    const corners = this.rails.route(
+      starts,
+      entries.map((entry) => entry.start),
+      linksOf(network),
+    );
+    if (!corners) return undefined;
+    const exit = entries.find((entry) => isSame(entry.start.corner, corners[corners.length - 1]));
+    assert(exit !== undefined, "The rails' route ends off every entry");
+    const way: RoutePoint[] = [here(at), ...this.alongRails(corners, FREE_LEG)];
+    if (exit.joint) {
+      way.push(this.point({ x: this.wallOf(exit.joint), y: exit.row }, TRAVEL.walk, { kind: "joint", tile: exit.joint.tile }));
+      way.push(this.point({ x: lane, y: exit.row }, TRAVEL.walk, FREE_LEG));
+    } else {
+      const body = network.shaftStation;
+      way.push(this.point(stopOf(body), TRAVEL.walk, { kind: "station", body: body }));
+      way.push(this.point({ x: lane, y: body.y }, TRAVEL.walk, FREE_LEG));
+    }
+    return way;
+  }
+
   private fromLane(spot: Position2D, station: StationPlace): RoutePoint[] | undefined {
     const network = this.network;
     const stationLeg: RouteLeg = { kind: "station", body: station.body };
@@ -506,6 +633,13 @@ export default class Transport extends PragmaSystem {
         this.point({ x: spot.x, y: station.body.y }, TRAVEL.lane, LANE_LEG),
         this.point(stopOf(station.body), TRAVEL.walk, stationLeg),
       ];
+    if (station.shaftWall !== undefined) {
+      const stop = stopOf(station.body);
+      return [
+        this.point({ x: spot.x, y: stop.y }, TRAVEL.lane, LANE_LEG),
+        this.point(stop, TRAVEL.walk, stationLeg),
+      ];
+    }
     const entries = this.entries(spot.x, spot.y, network.shaftStation);
     const ends = stationRailEnds(station.body).map((end) => ({ corner: end, cost: 0 }));
     const corners = this.rails.route(
