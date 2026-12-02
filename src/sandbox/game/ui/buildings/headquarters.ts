@@ -1,5 +1,6 @@
 import type UINode from "@navi/node";
 import { formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
+import { BUILDINGS, type BuildingsID } from "../../content/structures";
 import type { HeadquartersLevel } from "../../components/buildings/headquarters";
 import { CALENDAR } from "../../systems/core/calendar";
 import { UI_THEME } from "../../content/ui";
@@ -26,6 +27,7 @@ export interface HeadquartersActions {
   level: () => number;
   next: () => HeadquartersLevel | undefined;
   shaftLimit: (level: number) => number;
+  hasBuilding: (id: BuildingsID) => boolean;
   missing: (cost: ResourceCost) => [ResourcesID, number][];
   upgrade: () => void;
   shipmentHour: number;
@@ -91,19 +93,33 @@ export default class HeadquartersUI {
   }
 
   private buildUpgrade(parent: UINode, level: number) {
-    const next = this.actions.next()?.cost;
-    if (next === undefined) {
+    const next = this.actions.next();
+    if (next?.cost === undefined) {
       text(parent, "The highest level", { color: UI_THEME.colors.muted });
       return;
     }
     const section = header(parent, `Level ${level + 1}`);
     text(section, `The shaft reaches ${this.actions.shaftLimit(level + 1)} tiles deep`);
-    cost(section, costEntries(next, this.actions.missing(next)));
+    const requires = next.requires ?? [];
+    let missingBuilding = false;
+    for (const id of requires) {
+      const built = this.actions.hasBuilding(id);
+      if (!built) missingBuilding = true;
+      text(section, `${built ? "OK" : "Missing"}: ${BUILDINGS[id].name}`, {
+        color: built ? UI_THEME.colors.gain : UI_THEME.colors.lacking,
+      });
+    }
+    cost(section, costEntries(next.cost, this.actions.missing(next.cost)));
+    if (next.rewards) {
+      const rewardRow = row(section, { fit: true });
+      text(rewardRow, "Reward:", { color: UI_THEME.colors.muted });
+      cost(rewardRow, costEntries(next.rewards, []));
+    }
     button(
       section,
       "Upgrade",
       () => confirm(this.window, `Raise the headquarters to level ${level + 1}?`, () => this.actions.upgrade()),
-      { sprite: "red" },
+      { sprite: "red", disabled: missingBuilding },
     );
   }
 

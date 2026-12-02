@@ -5,6 +5,7 @@ import Grid from "@axiom/grid";
 import Time from "@engine/time";
 import { BlocksID } from "../../content/blocks";
 import { SORT_ORDER } from "../../content/render";
+import BallPhysics from "../../systems/world/ballPhysics";
 import Discovery from "../../systems/world/discovery";
 import Terrain from "../../systems/world/terrain";
 import Vfx from "../../systems/world/vfx";
@@ -61,6 +62,7 @@ export default class DrillFlight extends PragmaComponent {
   private elapsed = 0;
   private lastTile = -1;
   declare private terrain: Terrain;
+  declare private physics: BallPhysics;
   declare private discovery: Discovery;
   declare private vfx: Vfx;
 
@@ -79,6 +81,7 @@ export default class DrillFlight extends PragmaComponent {
 
   awake(): void {
     this.terrain = this.scene.getSystem(Terrain);
+    this.physics = this.scene.getSystem(BallPhysics);
     this.discovery = this.scene.getSystem(Discovery);
     this.vfx = this.scene.getSystem(Vfx);
   }
@@ -207,6 +210,7 @@ export default class DrillFlight extends PragmaComponent {
         carved = true;
       }
     }
+    if (this.physics.drillBodies({ x: x, y: y }, radius)) carved = true;
     return carved;
   }
 

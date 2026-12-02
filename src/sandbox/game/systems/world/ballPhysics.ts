@@ -1,5 +1,6 @@
 import PragmaSystem from "@pragma/system";
 import AABB, { type Bounds } from "@axiom/AABB";
+import AxiomMath from "@axiom/math";
 import Vec2 from "@axiom/vec2";
 import Collision, { type SweepHit } from "@axiom/collision";
 import SpatialGrid from "@axiom/SpatialGrid";
@@ -16,15 +17,21 @@ export const PHYS = {
   skin: 0.01,
   decayRate: 1,
   bodyCellTiles: 8,
+  bounceSpread: AxiomMath.degToRad(6),
+  minBounceAngle: AxiomMath.degToRad(8),
 };
 
 export interface SolidBody {
   readonly id: symbol;
   readonly rect: Rect;
+  // extra random angle added on bounce (radians), on top of PHYS.bounceSpread
+  readonly bounceSpread?: number;
   // false: this ball ignores the body completely
   shouldBlock?(ball: Ball): boolean;
   // true: the ball goes on through
   onHit(ball: Ball, hit: Hit): boolean;
+  // called when a driller carves through the body; true if destroyed
+  onDrill?(): boolean;
 }
 
 export default class BallPhysics extends PragmaSystem {
@@ -84,6 +91,26 @@ export default class BallPhysics extends PragmaSystem {
     this.bodies.remove(id);
   }
 
+  public drillBodies(center: Position2D, radius: number) {
+    if (this.bodies.size === 0) return false;
+    const range = this.scratch.bodyRange;
+    range.min.x = center.x - radius;
+    range.min.y = center.y - radius;
+    range.max.x = center.x + radius;
+    range.max.y = center.y + radius;
+    const circle: Circle = { x: center.x, y: center.y, r: radius };
+    const hit: SolidBody[] = [];
+    this.bodies.queryEach(range, (body) => {
+      if (!body.onDrill) return;
+      if (Collision.circleVsRect(circle, body.rect).collided) hit.push(body);
+    });
+    let destroyed = false;
+    for (const body of hit) {
+      if (body.onDrill?.()) destroyed = true;
+    }
+    return destroyed;
+  }
+
   fixedUpdate(): void {
     const delta = Time.getFixedDeltaTime();
     if (delta === 0) return;
@@ -110,13 +137,13 @@ export default class BallPhysics extends PragmaSystem {
         transform.translate(direction.x * travelled, direction.y * travelled);
         remaining -= travelled;
         if (this.strikeBody(ball, bodyHit.body, bodyHit.normal, direction)) continue;
-        ball.velocity.reflect(bodyHit.normal);
+        this.reflect(ball, bodyHit.normal, bodyHit.body.bounceSpread ?? 0);
       } else if (tileHit) {
         const travelled = Math.max(tileHit.distance - PHYS.skin, 0);
         transform.translate(direction.x * travelled, direction.y * travelled);
         remaining -= travelled;
         if (this.strike(ball, tileHit.gx, tileHit.gy, tileHit.normal, direction)) continue;
-        ball.velocity.reflect(tileHit.normal);
+        this.reflect(ball, tileHit.normal, 0);
       } else {
         transform.translate(direction.x * remaining, direction.y * remaining);
         this.leaveSpan(ball);
@@ -206,6 +233,21 @@ export default class BallPhysics extends PragmaSystem {
         if (dx === 0 && dy === 0) continue;
         this.terrain.hit(gx + dx, gy + dy, ball.flight.splashDamage, false, Infinity, splash);
       }
+  }
+
+  private reflect(ball: Ball, normal: Vec2, extraSpread: number) {
+    ball.velocity.reflect(normal);
+    const spread = PHYS.bounceSpread + extraSpread;
+    if (spread <= 0) return;
+    const speed = ball.velocity.length();
+    if (speed === 0) return;
+    const normalAngle = Math.atan2(normal.y, normal.x);
+    let relative = Math.atan2(ball.velocity.y, ball.velocity.x) - normalAngle;
+    while (relative > Math.PI) relative -= Math.PI * 2;
+    while (relative < -Math.PI) relative += Math.PI * 2;
+    const limit = Math.PI / 2 - PHYS.minBounceAngle;
+    const next = normalAngle + AxiomMath.clamp(relative + AxiomMath.randomFloat(-spread, spread), -limit, limit);
+    ball.velocity.set(Math.cos(next) * speed, Math.sin(next) * speed);
   }
 
   private boost(ball: Ball) {

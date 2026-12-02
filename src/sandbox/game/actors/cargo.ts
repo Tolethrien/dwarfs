@@ -9,6 +9,7 @@ import { DECORATIONS, DecosID } from "../content/decorations";
 import { LightsID } from "../content/lights";
 import { DWARF_LOOK } from "../content/dwarfs";
 import { RENDER_SHEET, SORT_ORDER } from "../content/render";
+import StructurePlan from "../gpu/structurePlan";
 
 export const CARGO = {
   size: DWARF_LOOK.cell,
@@ -35,6 +36,8 @@ class CargoLook extends PragmaComponent {
       size: { width: CARGO.size, height: CARGO.size },
       texture: RENDER_SHEET.items,
       crop: this.look,
+      material: StructurePlan.materialOf("plan"),
+      params: StructurePlan.paramsOf("plan"),
     });
   }
 }

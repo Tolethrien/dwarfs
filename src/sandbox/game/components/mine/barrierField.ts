@@ -44,6 +44,7 @@ const BARRIER = {
     flash: { seconds: 0.14, radius: 200, intensity: 1.7, color: [255, 185, 85, 255] as RGBA },
     waveStrength: 1.1,
     warpPulse: 0.45,
+    spread: AxiomMath.degToRad(22),
   },
   burnSparks: {
     interval: 0.035,
@@ -310,6 +311,7 @@ export default class BarrierField extends PragmaComponent {
       this.physics.registerBody({
         id: id,
         rect: rect,
+        bounceSpread: BARRIER.bounce.spread,
         shouldBlock: (ball) => this.phase === "active" && this.captured.has(ball),
         onHit: (_ball, hit) => {
           this.onBallBounce(hit);

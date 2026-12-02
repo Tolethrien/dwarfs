@@ -2,6 +2,7 @@ import PragmaComponent from "@pragma/component";
 import type Ball from "../dwarfs/ball";
 import BallPhysics from "../../systems/world/ballPhysics";
 import type { Hit } from "../../systems/world/terrain";
+import Durability from "./durability";
 
 export interface BodyHit {
   readonly ball: Ball;
@@ -29,6 +30,7 @@ export default class SolidBody extends PragmaComponent {
     this.physics = this.scene.getSystem(BallPhysics);
     this.onActorEvent("broken", () => this.unregister());
     this.registered = true;
+    const durability = this.actor.getComponent(Durability);
     this.physics.registerBody({
       id: this.actor.ID,
       rect: this.rect,
@@ -36,6 +38,12 @@ export default class SolidBody extends PragmaComponent {
         this.emitActorEvent<BodyHit>("hit", { ball: ball, hit: hit });
         return this.passThrough;
       },
+      onDrill: durability
+        ? () => {
+            durability.damage(durability.hp);
+            return true;
+          }
+        : undefined,
     });
   }
 

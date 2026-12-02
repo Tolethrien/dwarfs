@@ -17,6 +17,7 @@ export interface CounterOptions {
   iconAfter?: boolean;
   scatter?: PopScatter;
   paper?: boolean;
+  color?: RGBA;
 }
 export interface PopScatter {
   x: number;
@@ -88,7 +89,8 @@ export function counter(parent: UINode, options: CounterOptions) {
   Navi.append(node, parent);
   if (options.icon && !options.iconAfter)
     icon(node, options.icon, { size: UI_THEME.counter.iconSize });
-  text(node, () => format(options.value()), (options.paper ?? true) ? { color: UI_THEME.paper.ink } : {});
+  const color = options.color ?? ((options.paper ?? true) ? UI_THEME.paper.ink : UI_THEME.colors.text);
+  text(node, () => format(options.value()), { color: color });
   if (options.icon && options.iconAfter)
     icon(node, options.icon, { size: UI_THEME.counter.iconSize });
   if (options.tooltip !== undefined) tooltip(node, options.tooltip);

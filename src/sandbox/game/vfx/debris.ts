@@ -4,6 +4,7 @@ import { Camera } from "@engine/camera/camera";
 import ROCK_SHEET from "@sandbox/assets/rocks/rocks-spritesheet.json";
 import { BLOCK_CROPS } from "../content/blocks";
 import { RENDER_SHEET, SORT_ORDER } from "../content/render";
+import StructurePlan from "../gpu/structurePlan";
 import type { TileStruck } from "../systems/world/terrain";
 import ParticlePool from "./pool";
 import { solidAt, type VfxConnect, type VfxContext, type VfxLayer } from "./vfx";
@@ -177,7 +178,7 @@ export default class DebrisLayer implements VfxLayer {
   }
 
   public render() {
-    if (this.pool.count === 0) return;
+    if (this.pool.count === 0 || StructurePlan.isShown) return;
     const view = Camera.getViewBounds;
     const margin = DEBRIS.viewMargin;
     const pieces = this.pool.data;

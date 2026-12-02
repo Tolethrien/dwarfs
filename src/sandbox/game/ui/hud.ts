@@ -153,7 +153,7 @@ function createTopRight() {
 function createSlot(slot: Exclude<HudSlot, "topRightBar" | "topRightUnder" | "topRightTracker">) {
   const margin = UI_THEME.spacing.screenMargin;
   const config = {
-    topLeft: { x: margin, y: margin, anchorX: "start", anchorY: "start", direction: "col", alignCross: "start" },
+    topLeft: { x: 4, y: 4, anchorX: "start", anchorY: "start", direction: "col", alignCross: "start" },
     topCenter: { x: 0, y: margin, anchorX: "center", anchorY: "start", direction: "col", alignCross: "center" },
     bottomLeft: { x: margin, y: margin, anchorX: "start", anchorY: "end", direction: "row", alignCross: "end" },
     bottomRight: { x: margin, y: margin, anchorX: "end", anchorY: "end", direction: "row", alignCross: "end" },

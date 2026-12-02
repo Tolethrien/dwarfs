@@ -62,6 +62,7 @@ export default class BuildMode extends PragmaSystem {
   private readonly remover: BuildTool = mineRemoveTool();
   private campEdges: CampEdge[] = [];
   private warp: TimeWarp | undefined;
+  private savedSpeed: number | undefined;
   private dialog: UIWindow | undefined;
   declare private menu: BuildMenu;
   declare private buildings: Buildings;
@@ -293,6 +294,8 @@ export default class BuildMode extends PragmaSystem {
   private enter() {
     closeAllWindows();
     this.gameMode.set("build", () => this.cleanup());
+    this.savedSpeed = Time.getTimeSpeed();
+    if (this.savedSpeed !== 1) Time.setTimeSpeed(1);
     this.warp = Time.warp(BUILD.slowdown, { blend: BUILD.blend });
     this.mapView.showBlueprint();
     this.pick(undefined);
@@ -303,6 +306,10 @@ export default class BuildMode extends PragmaSystem {
     this.activeTool?.cancel?.();
     this.warp?.release();
     this.warp = undefined;
+    if (this.savedSpeed !== undefined) {
+      Time.setTimeSpeed(this.savedSpeed);
+      this.savedSpeed = undefined;
+    }
     this.mapView.hideBlueprint();
     this.dialog?.close();
     this.dialog = undefined;

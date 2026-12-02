@@ -5,9 +5,12 @@ import GameEvents from "../../systems/core/gameEvents";
 import Phases from "../../systems/core/phases";
 import { PhaseID } from "../../content/phases";
 import { formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
-import { STRUCTURES } from "../../content/structures";
-import Storage from "../common/storage";
+import { BUILDINGS, BuildingsID, STRUCTURES } from "../../content/structures";
+import { CAMP_BUILDINGS } from "../../sceneData";
+import type Buildings from "../../systems/mine/buildings";
+import Storage, { type ResourceChange } from "../common/storage";
 import ResourcesHud from "../../ui/hud/resources";
+import StorageUI from "../../ui/storage";
 import PlayerStats from "../../systems/core/playerStats";
 import Calendar, { type Alarm } from "../../systems/core/calendar";
 import HeadquartersUI from "../../ui/buildings/headquarters";
@@ -17,6 +20,8 @@ import { toast } from "../../ui/elements/toast";
 // shaft: tiles the shaft may go below its first segment
 export interface HeadquartersLevel {
   cost?: ResourceCost;
+  requires?: readonly BuildingsID[];
+  rewards?: ResourceCost;
   shaft: number;
 }
 
@@ -32,7 +37,15 @@ export interface HeadquartersSignals {
 
 // levels: from level 1 on; subsidy: the Party's daily beer during Phase 1, until Phase 2 begins
 export const HEADQUARTERS = {
-  levels: [{ shaft: 0 }, { cost: { [ResourcesID.ironBars]: 10, [ResourcesID.concrete]: 50 }, shaft: 90 }] as HeadquartersLevel[],
+  levels: [
+    { shaft: 0 },
+    {
+      cost: { [ResourcesID.ironBars]: 10, [ResourcesID.concrete]: 50 },
+      requires: [BuildingsID.smelter, BuildingsID.agh],
+      rewards: { [ResourcesID.magicBarrier]: 2 },
+      shaft: 90,
+    },
+  ] as HeadquartersLevel[],
   subsidy: { hour: 12, beer: 100 },
   shipment: { hour: 20, stone: 2, beer: 1, step: 1 },
 };
@@ -48,14 +61,34 @@ export default class Headquarters extends PragmaComponent {
   public level = 1;
   public readonly shipment = { daily: 0, reserve: 0 };
   declare private hud: ResourcesHud;
+  declare private storageUI: StorageUI;
+  declare private buildings: Buildings;
   declare private events: GameEvents;
   declare private window: HeadquartersUI;
   declare private subsidy: Alarm;
   declare private shipping: Alarm;
 
   awake(): void {
-    this.hud = new ResourcesHud((id) => this.store.get(id));
+    this.hud = new ResourcesHud((id) => this.store.get(id), () => this.storageUI.toggle());
+    this.storageUI = new StorageUI({
+      amountOf: (id) => this.store.get(id),
+      pinnedCount: () => this.hud.pinned.length,
+      maxPins: this.hud.maxPins,
+      isPinned: (id) => this.hud.isPinned(id),
+      togglePin: (id) => this.hud.togglePin(id),
+    });
+    this.buildings = this.scene.sharedData.require(CAMP_BUILDINGS);
     this.events = this.scene.getSystem(GameEvents);
+    const autoPin = new Set<ResourcesID>([ResourcesID.stone, ResourcesID.coal, ResourcesID.ironOre]);
+    for (const id of this.hud.pinned) autoPin.delete(id);
+    if (autoPin.size > 0) {
+      const onResource = (change: ResourceChange) => {
+        if (change.delta <= 0 || !autoPin.delete(change.id)) return;
+        this.hud.pin(change.id);
+        if (autoPin.size === 0) this.disconnect(this.events.resources.changed, onResource);
+      };
+      this.connect(this.events.resources.changed, onResource);
+    }
     this.onActorEvent("open", () => this.open());
     const subsidy = HEADQUARTERS.subsidy;
     const shipment = HEADQUARTERS.shipment;
@@ -81,6 +114,7 @@ export default class Headquarters extends PragmaComponent {
       level: () => this.level,
       next: () => HEADQUARTERS.levels[this.level],
       shaftLimit: (level) => shaftLimitAt(level),
+      hasBuilding: (id) => this.buildings.isStanding(id),
       missing: (cost) => this.store.missing(cost),
       upgrade: () => this.upgrade(),
       shipmentHour: shipment.hour,
@@ -96,12 +130,14 @@ export default class Headquarters extends PragmaComponent {
 
   update(): void {
     this.hud.update();
+    this.storageUI.update();
     this.window.update();
   }
 
   destroy(): void {
     this.subsidy.cancel();
     this.shipping.cancel();
+    this.storageUI.close();
     this.window.close();
   }
 
@@ -142,12 +178,18 @@ export default class Headquarters extends PragmaComponent {
   }
 
   private upgrade() {
-    const cost = HEADQUARTERS.levels[this.level]?.cost;
-    if (cost === undefined) return;
-    if (!this.store.pay(cost)) {
+    const next = HEADQUARTERS.levels[this.level];
+    if (next?.cost === undefined) return;
+    const missingBuildings = (next.requires ?? []).filter((id) => !this.buildings.isStanding(id));
+    if (missingBuildings.length > 0) {
+      toast(`Requires: ${missingBuildings.map((id) => BUILDINGS[id].name).join(", ")}`, "error");
+      return;
+    }
+    if (!this.store.pay(next.cost)) {
       toast("Not enough resources", "error");
       return;
     }
+    if (next.rewards) this.store.addAll(next.rewards);
     this.level++;
     toast(`The mine is level ${this.level} now`, "success");
     this.window.close();

@@ -1,115 +1,129 @@
 import Navi from "@navi/navi";
 import UINode from "@navi/node";
-import { auto, px } from "@navi/units";
+import { auto } from "@navi/units";
 import { COLOR } from "@axiom/color";
-import {
-  formatAmount,
-  RESOURCE_CATEGORIES,
-  RESOURCE_IDS,
-  RESOURCES,
-  ResourceCategory,
-  type ResourcesID,
-  type ResourceView,
-} from "../../content/resources";
+import { formatAmount, formatShortAmount, RESOURCES, ResourcesID } from "../../content/resources";
 import { UI_SHEET, UI_THEME } from "../../content/ui";
 import { hudSlot } from "../hud";
 import { button, runClicked } from "../elements/button";
-import { counter } from "../elements/counter";
-import { divider } from "../elements/divider";
+import { slot } from "../elements/slot";
 
-// Object.keys gives enum numbers as strings
-const CATEGORIES = Object.keys(RESOURCE_CATEGORIES).map(Number) as ResourceCategory[];
-
-interface Shown {
-  node: UINode;
-  viewFrom: ResourceView;
-}
+const RESOURCES_HUD = {
+  maxPins: 9,
+  defaultPins: [ResourcesID.stone] as readonly ResourcesID[],
+  padding: { top: 8, right: 14, bottom: 8, left: 14 },
+  gap: 5,
+  slotSize: 36,
+  iconSize: 24,
+  amountSize: 11,
+};
 
 export default class ResourcesHud {
   private readonly panel: UINode;
-  private readonly shown: Shown[] = [];
-  private view: ResourceView = 1;
+  private readonly pinsRow: UINode;
+  private readonly pins: ResourcesID[] = [];
+  private onOpenStorage: (() => void) | undefined;
 
-  constructor(private readonly amountOf: (id: ResourcesID) => number) {
-    const sheet = UI_SHEET.paper;
+  constructor(private readonly amountOf: (id: ResourcesID) => number, onOpenStorage?: () => void) {
+    this.onOpenStorage = onOpenStorage;
+    for (const id of RESOURCES_HUD.defaultPins) {
+      if (this.amountOf(id) > 0) this.pins.push(id);
+    }
+    const bar = UI_SHEET.hudBarLongB;
     this.panel = Navi.append(
       new UINode({
         size: { width: auto(), height: auto() },
         style: {
           backgroundColor: COLOR.WHITE,
           backgroundImage: UI_SHEET.image,
-          backgroundImageCrop: sheet.crop,
-          backgroundImageSlice: sheet.slice,
-          padding: { top: 14, right: 16, bottom: 14, left: 16 },
+          backgroundImageCrop: bar.crop,
+          backgroundImageSlice: bar.slice,
+          padding: RESOURCES_HUD.padding,
           layout: "stack",
-          direction: "col",
-          gap: UI_THEME.spacing.listGap,
+          direction: "row",
+          alignCross: "center",
+          gap: RESOURCES_HUD.gap,
         },
       }),
       hudSlot("topLeft"),
     );
     this.panel.tags.add("hud:resources");
-    this.hamburger();
-    const visible = RESOURCE_IDS.filter((id) => !RESOURCES[id].hidden);
-    for (const id of visible.filter((id) => RESOURCES[id].category === undefined)) this.counter(id);
-    for (const category of CATEGORIES) {
-      const ids = visible.filter((id) => RESOURCES[id].category === category);
-      if (ids.length === 0) continue;
-      const viewFrom = Math.min(...ids.map((id) => RESOURCES[id].viewFrom)) as ResourceView;
-      this.shown.push({ node: divider(this.panel, RESOURCE_CATEGORIES[category], true), viewFrom: viewFrom });
-      for (const id of ids) this.counter(id);
+    this.addSlot(this.panel, ResourcesID.beer);
+    this.pinsRow = Navi.append(
+      new UINode({
+        size: { width: auto(), height: auto() },
+        input: "none",
+        style: {
+          backgroundColor: UI_THEME.colors.transparent,
+          layout: "stack",
+          direction: "row",
+          alignCross: "center",
+          gap: RESOURCES_HUD.gap,
+        },
+      }),
+      this.panel,
+    );
+    button(this.panel, "Storage", () => this.onOpenStorage?.(), {
+      tag: "hud:storage",
+      sprite: "dark",
+      compact: true,
+    });
+    this.rebuildPins();
+  }
+
+  public get maxPins() {
+    return RESOURCES_HUD.maxPins;
+  }
+
+  public get pinned(): readonly ResourcesID[] {
+    return this.pins;
+  }
+
+  public setStorageHandler(handler: () => void) {
+    this.onOpenStorage = handler;
+  }
+
+  public isPinned(id: ResourcesID) {
+    return this.pins.includes(id);
+  }
+
+  public pin(id: ResourcesID) {
+    if (id === ResourcesID.beer || this.isPinned(id)) return false;
+    if (this.pins.length >= RESOURCES_HUD.maxPins) return false;
+    this.pins.push(id);
+    this.rebuildPins();
+    return true;
+  }
+
+  public togglePin(id: ResourcesID) {
+    if (id === ResourcesID.beer) return false;
+    const index = this.pins.indexOf(id);
+    if (index >= 0) {
+      this.pins.splice(index, 1);
+      this.rebuildPins();
+      return false;
     }
-    this.show();
+    return this.pin(id);
   }
 
   public update() {
     runClicked(this.panel);
   }
 
-  private hamburger() {
-    const theme = UI_THEME.hamburger;
-    const node = button(
-      this.panel,
-      "",
-      () => {
-        this.view = ((this.view % 3) + 1) as ResourceView;
-        this.show();
-      },
-      { sprite: "dark" },
-    );
-    const bars = Navi.append(
-      new UINode({
-        size: { width: auto(), height: auto() },
-        input: "none",
-        style: { backgroundColor: UI_THEME.colors.transparent, layout: "stack", direction: "col", gap: theme.gap },
-      }),
-      node,
-    );
-    for (let bar = 0; bar < 3; bar++)
-      Navi.append(
-        new UINode({
-          size: { width: px(theme.width), height: px(theme.bar) },
-          input: "none",
-          style: { backgroundColor: UI_THEME.paper.inkCream },
-        }),
-        bars,
-      );
-  }
-
-  private counter(id: ResourcesID) {
-    const node = counter(this.panel, {
-      value: () => this.amountOf(id),
-      icon: RESOURCES[id].icon,
-      tooltip: RESOURCES[id].name,
-      format: (amount) => formatAmount(id, amount),
-      paper: true,
-    });
-    this.shown.push({ node: node, viewFrom: RESOURCES[id].viewFrom });
-  }
-
-  private show() {
-    for (const entry of this.shown) entry.node.setActive(entry.viewFrom <= this.view);
-    // hiding alone leaves the panel at its old size
+  private rebuildPins() {
+    Navi.clear(this.pinsRow);
+    for (const id of this.pins) this.addSlot(this.pinsRow, id);
     Navi.markLayoutDirty();
+  }
+
+  private addSlot(parent: UINode, id: ResourcesID) {
+    slot(parent, {
+      icon: RESOURCES[id].icon,
+      size: RESOURCES_HUD.slotSize,
+      iconSize: RESOURCES_HUD.iconSize,
+      amount: () => formatShortAmount(this.amountOf(id)),
+      amountSize: RESOURCES_HUD.amountSize,
+      tooltip: () => `${RESOURCES[id].name}\n${formatAmount(id, this.amountOf(id))}`,
+    });
   }
 }

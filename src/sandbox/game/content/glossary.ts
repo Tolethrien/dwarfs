@@ -150,6 +150,22 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     unlock: { kind: "resource", resource: ResourcesID.stone },
   },
   {
+    id: "resource.coal",
+    subcategory: "resources",
+    title: "Coal",
+    lore: "Black fuel chipped straight out of deep seams. Keeps the Smelter burning day and night.",
+    facts: ["Mined from Coal Veins", "Used as fuel in the Smelter"],
+    unlock: { kind: "resource", resource: ResourcesID.coal },
+  },
+  {
+    id: "resource.ironOre",
+    subcategory: "resources",
+    title: "Iron Ore",
+    lore: "Raw metallic chunks hauled up from iron veins. Heavy, rough, and useless until it meets a hot furnace.",
+    facts: ["Mined from Iron Ore veins", "Smelted into Iron Bars"],
+    unlock: { kind: "resource", resource: ResourcesID.ironOre },
+  },
+  {
     id: "resource.ironBars",
     subcategory: "resources",
     title: "Iron Bars",
