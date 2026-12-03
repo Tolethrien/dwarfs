@@ -90,6 +90,8 @@ typings/
 
 # Electron-Forge
 out/
+# generated sprite work (big PNGs), never in git
+output/
 dist/
 # my own
 progress/
