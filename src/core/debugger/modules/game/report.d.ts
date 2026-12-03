@@ -9,7 +9,7 @@ export interface GameDwarfRow {
   beer: string | null;
   speed: number;
   power: number;
-  bph: number;
+  wage: number;
   traits: string[];
   gear: string[];
 }

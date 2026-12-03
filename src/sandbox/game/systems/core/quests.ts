@@ -2,6 +2,7 @@ import PragmaSystem from "@pragma/system";
 import type { Signal } from "@axiom/events";
 import type { Stock } from "../../components/common/storage";
 import { QUESTS, questCategoryOf, type QuestDef } from "../../content/quests";
+import { FlowID } from "../../content/resources";
 import type { ObjectiveState } from "../../quests/objective";
 import { CAMP_STORE, QUEST_LOG } from "../../sceneData";
 import { toast } from "../../ui/elements/toast";
@@ -337,7 +338,7 @@ export default class Quests extends PragmaSystem {
   private grantRewards(def: QuestDef) {
     const rewards = def.rewards;
     if (!rewards) return;
-    if (rewards.resources) this.store.addAll(rewards.resources);
+    if (rewards.resources) this.store.addAll(rewards.resources, FlowID.questReward, def.title); // telemetry: flow reason
     if (rewards.plans) {
       for (const plan of rewards.plans) this.playerStats.unlock(plan);
     }

@@ -3,6 +3,8 @@ import { useRefreshRate } from "../hooks/useRefreshRate";
 import { HISTORY_SAMPLES, performanceData } from "../data";
 import { auroraStore } from "../aurora/store";
 import { METRIC_KEYS } from "@/core/debugger/modules/aurora/keys";
+import { createSignal, onCleanup } from "solid-js";
+import { sessionsStore } from "../sessions/store";
 
 function Metric(props: { label: string; value: string }) {
   return (
@@ -12,6 +14,29 @@ function Metric(props: { label: string; value: string }) {
       </span>
       <span class="min-w-[5ch] text-body tabular-nums">{props.value}</span>
     </div>
+  );
+}
+
+function RecordButton() {
+  const state = sessionsStore.recordState;
+  const [now, setNow] = createSignal(Date.now());
+  const timer = setInterval(() => setNow(Date.now()), 1000);
+  onCleanup(() => clearInterval(timer));
+  const elapsed = () => {
+    const since = state().since ?? now();
+    const seconds = Math.max(0, Math.floor((now() - since) / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  };
+  return (
+    <button
+      type="button"
+      class="ml-auto flex cursor-pointer items-center gap-1.5 rounded border border-divider px-2 text-body tabular-nums text-fg-dim hover:text-fg [-webkit-app-region:no-drag]"
+      title={state().recording ? `recording to ${state().file}, click to stop` : "record the session to .MisaRecords"}
+      onClick={() => (state().recording ? sessionsStore.stop() : sessionsStore.start())}
+    >
+      <span classList={{ "text-error": state().recording }}>{state().recording ? "■" : "●"}</span>
+      {state().recording ? `REC ${elapsed()}` : "Record"}
+    </button>
   );
 }
 
@@ -73,6 +98,7 @@ export default function TitleBar() {
           }
         />
       </div>
+      <RecordButton />
     </header>
   );
 }

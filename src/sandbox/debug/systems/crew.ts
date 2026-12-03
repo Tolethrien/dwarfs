@@ -126,7 +126,7 @@ export default class CrewDebug extends PragmaSystem {
       beer: drinker.specialBeer === undefined ? null : SPECIAL_BEERS[drinker.specialBeer].name,
       speed: Math.round(effects.speed),
       power: Math.round(effects.power * 10) / 10,
-      bph: Math.round(effects.bph * 10) / 10,
+      wage: Math.round(effects.wage * 10) / 10,
       traits: [...traits.list].map((trait) => TRAITS[trait].name),
       gear: equipment ? [...equipment.list.values()].map((item) => ITEMS[item].name) : [],
     };

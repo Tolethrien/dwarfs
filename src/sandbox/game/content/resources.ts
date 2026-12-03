@@ -52,6 +52,60 @@ export const RESOURCES: Record<ResourcesID, ResourceData> = {
 // Object.keys gives enum numbers as strings
 export const RESOURCE_IDS = Object.keys(RESOURCES).map(Number) as ResourcesID[];
 
+// telemetry: why the camp's store changed, for the session recording's flows; decision: the
+// player chose it then and there, the rest happens on its own
+export enum FlowID {
+  mined,
+  subsidy,
+  stoneShipment,
+  marketSell,
+  marketBuy,
+  hire,
+  wage,
+  research,
+  promotion,
+  bailout,
+  build,
+  hqUpgrade,
+  hqReward,
+  smelterLoad,
+  smelterOutput,
+  smelterFuel,
+  smelterRefund,
+  questDelivery,
+  questReward,
+  story,
+  intro,
+  itemUse,
+  debug,
+}
+
+export const FLOWS: Record<FlowID, { decision: boolean }> = {
+  [FlowID.mined]: { decision: false },
+  [FlowID.subsidy]: { decision: false },
+  [FlowID.stoneShipment]: { decision: false },
+  [FlowID.marketSell]: { decision: true },
+  [FlowID.marketBuy]: { decision: true },
+  [FlowID.hire]: { decision: true },
+  [FlowID.wage]: { decision: false },
+  [FlowID.research]: { decision: true },
+  [FlowID.promotion]: { decision: true },
+  [FlowID.bailout]: { decision: false },
+  [FlowID.build]: { decision: true },
+  [FlowID.hqUpgrade]: { decision: true },
+  [FlowID.hqReward]: { decision: false },
+  [FlowID.smelterLoad]: { decision: false },
+  [FlowID.smelterOutput]: { decision: false },
+  [FlowID.smelterFuel]: { decision: false },
+  [FlowID.smelterRefund]: { decision: false },
+  [FlowID.questDelivery]: { decision: true },
+  [FlowID.questReward]: { decision: false },
+  [FlowID.story]: { decision: false },
+  [FlowID.intro]: { decision: false },
+  [FlowID.itemUse]: { decision: true },
+  [FlowID.debug]: { decision: false },
+};
+
 // one decimal at most, none for a whole amount: 100 L, 21.6 L
 export function formatAmount(id: ResourcesID, amount: number) {
   const value = Math.round(amount * 10) / 10;
@@ -63,4 +117,16 @@ export function formatShortAmount(amount: number) {
   if (amount >= 1000) return `${Math.round(amount / 100) / 10}k`;
   if (amount >= 100) return `${Math.round(amount)}`;
   return `${Math.round(amount * 10) / 10}`;
+}
+
+export function formatMissing(lacking: [ResourcesID, number][]) {
+  return lacking.map(([id, amount]) => `${formatAmount(id, amount)} ${RESOURCES[id].name.toLowerCase()}`).join(", ");
+}
+
+export function formatCost(cost: ResourceCost) {
+  const entries: [ResourcesID, number][] = [];
+  for (const [key, amount] of Object.entries(cost)) {
+    if (amount !== undefined && amount > 0) entries.push([Number(key) as ResourcesID, amount]);
+  }
+  return formatMissing(entries);
 }

@@ -10,14 +10,17 @@ import OptionsMenu from "./components/optionsMenu";
 import { tweakStore } from "./tweak/store";
 import { tabVisibility } from "./tabVisibility";
 import Dropdown, { DROPDOWN_ITEM } from "./blocks/dropdown";
+import SessionsBar from "./panels/sessions/bar";
 
-export type TabId = "custom" | "console" | "watch" | "game" | "aurora" | "coroutines";
+export type TabId = "custom" | "console" | "watch" | "game" | "sessions" | "aurora" | "coroutines";
 
 interface TabDefinition {
   label: string;
   component?: Component;
   panels?: PanelId[] | (() => PanelId[]);
   empty?: string;
+  // in the layout bar instead of the tweak categories
+  actions?: Component;
 }
 
 function CategoryMenu() {
@@ -77,6 +80,21 @@ export const TABS: Record<TabId, TabDefinition> = {
       "gameWorkforce",
       "gameBuffs",
       "gamePlayer",
+    ],
+  },
+  sessions: {
+    label: "Sessions",
+    actions: SessionsBar,
+    panels: [
+      "sessionsStock",
+      "sessionsEfficiency",
+      "sessionsBeer",
+      "sessionsBottleneck",
+      "sessionsGoals",
+      "sessionsTempo",
+      "sessionsInvestments",
+      "sessionsStocks",
+      "sessionsBalance",
     ],
   },
   aurora: {
@@ -150,7 +168,7 @@ export function TabContent() {
               : ((tab().panels as PanelId[] | undefined) ?? [])
           }
           empty={tab().empty}
-          actions={CategoryMenu}
+          actions={tab().actions ?? CategoryMenu}
         />
       }
     >

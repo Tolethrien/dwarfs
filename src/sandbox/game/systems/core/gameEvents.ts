@@ -17,6 +17,9 @@ import type { PlayerSignals } from "./playerStats";
 import type { BuildingsSignals } from "../mine/buildings";
 import type { PhasesSignals } from "./phases";
 import type { QuestsSignals } from "./quests";
+import type { BallsSignals } from "../world/ballPhysics";
+import type { SmelterSignals } from "../../components/buildings/smelter";
+import type { AghSignals } from "../../components/buildings/agh";
 
 // only the owner of a group emits on it, everyone else just connects
 export default class GameEvents extends PragmaSystem {
@@ -50,6 +53,9 @@ export default class GameEvents extends PragmaSystem {
     statsChanged: new Signal(),
     traitAdded: new Signal(),
     enlisted: new Signal(),
+    dismissed: new Signal(),
+    wagesPaid: new Signal(),
+    promoted: new Signal(),
   };
   public readonly tavern: TavernSignals = {
     arrived: new Signal(),
@@ -57,6 +63,7 @@ export default class GameEvents extends PragmaSystem {
   public readonly headquarters: HeadquartersSignals = {
     upgraded: new Signal(),
     shipped: new Signal(),
+    shipmentSet: new Signal(), // telemetry: shipment settings
   };
   public readonly inbox: InboxSignals = {
     push: new Signal(),
@@ -77,5 +84,18 @@ export default class GameEvents extends PragmaSystem {
     completed: new Signal(),
     failed: new Signal(),
     changed: new Signal(),
+  };
+  // telemetry: balls, smelter and agh exist for the session recording
+  public readonly balls: BallsSignals = {
+    launched: new Signal(),
+    landed: new Signal(),
+    bodyHit: new Signal(),
+  };
+  public readonly smelter: SmelterSignals = {
+    ordered: new Signal(),
+    cancelled: new Signal(),
+  };
+  public readonly agh: AghSignals = {
+    researched: new Signal(),
   };
 }

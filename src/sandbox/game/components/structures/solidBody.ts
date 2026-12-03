@@ -12,11 +12,14 @@ export interface BodyHit {
 export interface SolidBodyProps {
   rect: Rect;
   passThrough?: boolean;
+  // telemetry: what the ball bounced off, for the session recording
+  kind?: string;
 }
 
 export default class SolidBody extends PragmaComponent {
   public readonly rect: Rect;
   private readonly passThrough: boolean;
+  private readonly kind: string | undefined; // telemetry: body kind
   private physics: BallPhysics | undefined;
   private registered = false;
 
@@ -24,6 +27,7 @@ export default class SolidBody extends PragmaComponent {
     super(internal);
     this.rect = { ...props.rect };
     this.passThrough = props.passThrough ?? false;
+    this.kind = props.kind; // telemetry: body kind
   }
 
   awake(): void {
@@ -34,6 +38,7 @@ export default class SolidBody extends PragmaComponent {
     this.physics.registerBody({
       id: this.actor.ID,
       rect: this.rect,
+      kind: this.kind, // telemetry: body kind
       onHit: (ball, hit) => {
         this.emitActorEvent<BodyHit>("hit", { ball: ball, hit: hit });
         return this.passThrough;

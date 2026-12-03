@@ -1,5 +1,5 @@
 import PragmaComponent from "@pragma/component";
-import { formatAmount, ResourcesID } from "../../content/resources";
+import { FlowID, formatAmount, ResourcesID } from "../../content/resources";
 import { buyPrice, MARKET_GOODS, type MarketGood } from "../../content/market";
 import { CAMP_STORE } from "../../sceneData";
 import type { Stock } from "../common/storage";
@@ -48,8 +48,8 @@ export default class Market extends PragmaComponent {
     }
     const amount = sold * good.pack;
     const beer = sold * good.price;
-    this.store.pay({ [good.id]: amount });
-    this.store.add(ResourcesID.beer, beer);
+    this.store.pay({ [good.id]: amount }, FlowID.marketSell, ResourcesID[good.id]); // telemetry: flow reason
+    this.store.add(ResourcesID.beer, beer, FlowID.marketSell, ResourcesID[good.id]); // telemetry: flow reason
     toast(`Sold ${formatAmount(good.id, amount)} for ${formatAmount(ResourcesID.beer, beer)}`, "success");
   }
 
@@ -65,8 +65,8 @@ export default class Market extends PragmaComponent {
     }
     const amount = bought * good.pack;
     const beer = bought * buyPrice(good);
-    this.store.pay({ [ResourcesID.beer]: beer });
-    this.store.add(good.id, amount);
+    this.store.pay({ [ResourcesID.beer]: beer }, FlowID.marketBuy, ResourcesID[good.id]); // telemetry: flow reason
+    this.store.add(good.id, amount, FlowID.marketBuy, ResourcesID[good.id]); // telemetry: flow reason
     toast(`Bought ${formatAmount(good.id, amount)} for ${formatAmount(ResourcesID.beer, beer)}`, "success");
   }
 }

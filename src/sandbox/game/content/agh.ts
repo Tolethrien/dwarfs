@@ -1,6 +1,7 @@
 import type Condition from "../conditions/condition";
 import { hasPlan } from "../conditions/hasPlan";
 import { BASE_GEAR, BaseGearID } from "./gear";
+import { ResourcesID, type ResourceCost } from "./resources";
 import type PlayerStats from "../systems/core/playerStats";
 import type Workforce from "../systems/dwarfs/workforce";
 
@@ -39,6 +40,7 @@ export interface AghContext {
 export interface AghUpgradeLevel {
   title: string;
   description: string;
+  cost: ResourceCost;
   apply: (ctx: AghContext) => void;
 }
 
@@ -48,11 +50,12 @@ export interface AghUpgradeData {
   levels: AghUpgradeLevel[];
 }
 
-function gearLevel(gear: BaseGearID, level: number, title: string): AghUpgradeLevel {
+function gearLevel(gear: BaseGearID, level: number, title: string, cost: ResourceCost): AghUpgradeLevel {
   const stats = BASE_GEAR[gear].levels[level - 1].map((effect) => effect.describe()).join(", ");
   return {
     title: title,
     description: `${BASE_GEAR[gear].name} Lv.${level} (${stats})`,
+    cost: cost,
     apply: (ctx) => {
       ctx.workforce.setLevel(gear, level);
       ctx.workforce.touch();
@@ -67,6 +70,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Miner",
         description: "Miners start showing up among the tavern's applications.",
+        cost: { [ResourcesID.beer]: 25 },
         apply: (ctx) => {
           ctx.playerStats.unlock("miner");
           ctx.workforce.touch();
@@ -80,6 +84,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Pyro",
         description: "Pyros start showing up among the tavern's applications.",
+        cost: { [ResourcesID.beer]: 45 },
         apply: (ctx) => {
           ctx.playerStats.unlock("pyro");
           ctx.workforce.touch();
@@ -90,9 +95,9 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
   [AghUpgradeID.miningGear]: {
     category: AghCategoryID.roster,
     levels: [
-      gearLevel(BaseGearID.mining, 1, "Mining Gear I"),
-      gearLevel(BaseGearID.mining, 2, "Mining Gear II"),
-      gearLevel(BaseGearID.mining, 3, "Mining Gear III"),
+      gearLevel(BaseGearID.mining, 1, "Mining Gear I", { [ResourcesID.ironBars]: 3, [ResourcesID.coal]: 10 }),
+      gearLevel(BaseGearID.mining, 2, "Mining Gear II", { [ResourcesID.ironBars]: 6, [ResourcesID.coal]: 20 }),
+      gearLevel(BaseGearID.mining, 3, "Mining Gear III", { [ResourcesID.ironBars]: 10, [ResourcesID.coal]: 30 }),
     ],
   },
   [AghUpgradeID.railway]: {
@@ -101,6 +106,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Mining Stations",
         description: "Unlocks side mining stations in the Transport build category.",
+        cost: { [ResourcesID.stone]: 80, [ResourcesID.ironBars]: 2 },
         apply: (ctx) => ctx.playerStats.unlock("station"),
       },
     ],
@@ -112,6 +118,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Reinforced Palisade",
         description: "Unlocks the metal palisade (length 6, withstands 50 hits).",
+        cost: { [ResourcesID.ironBars]: 2, [ResourcesID.stone]: 20 },
         apply: (ctx) => ctx.playerStats.unlock("metalPalisade"),
       },
     ],

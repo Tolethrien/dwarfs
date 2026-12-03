@@ -18,7 +18,7 @@ import Quests from "../../systems/core/quests";
 import GameUI from "../../systems/ui/gameUI";
 import { CAMP_STORE } from "../../sceneData";
 import { QuestID } from "../quests";
-import { ResourcesID } from "../resources";
+import { FlowID, ResourcesID } from "../resources";
 import { BuildingsID } from "../structures";
 import { MORALE } from "../../components/dwarfs/morale";
 import { playIntro } from "./intro";
@@ -152,8 +152,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
         ],
       });
       const store = story.scene.sharedData.require(CAMP_STORE);
-      store.add(ResourcesID.flare, 1);
-      store.add(ResourcesID.driller, 1);
+      store.add(ResourcesID.flare, 1, FlowID.story); // telemetry: flow reason
+      store.add(ResourcesID.driller, 1, FlowID.story); // telemetry: flow reason
     },
   },
   [StoryEventID.aghBarrierPrototype]: {
@@ -169,7 +169,7 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
         ],
       });
       const store = story.scene.sharedData.require(CAMP_STORE);
-      store.add(ResourcesID.magicBarrier, 1);
+      store.add(ResourcesID.magicBarrier, 1, FlowID.story); // telemetry: flow reason
     },
   },
 };

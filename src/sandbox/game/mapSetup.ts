@@ -32,7 +32,13 @@ import GameUI from "./systems/ui/gameUI";
 import Inbox from "./systems/ui/inbox";
 import BuildSpace from "./build/space";
 import { Stock, STORAGE } from "./components/common/storage";
-import { BUILD_SPACE, CAMP_STORE, MINE_SHAFT, WORLD } from "./sceneData";
+import {
+  BUILD_SPACE,
+  CAMP_STORE,
+  MAP_SEED,
+  MINE_SHAFT,
+  WORLD,
+} from "./sceneData";
 import World from "./world/world";
 import { shaftColumns } from "./world/shaftShape";
 import Shaft from "./actors/shaft";
@@ -48,6 +54,8 @@ import ToolsDebug from "../debug/systems/tools";
 import LookDebug from "../debug/systems/look";
 import VfxDebug from "../debug/systems/vfx";
 import MapGenDebug from "../debug/systems/mapGen";
+import RecordDebug from "../debug/systems/record";
+import BalanceDebug from "../debug/systems/balance";
 import { exposeCommands } from "../debug/pages";
 
 export function startGame(seed: number) {
@@ -57,10 +65,18 @@ export function startGame(seed: number) {
   const world = new World(MAP_GEN.world);
   generateMap(world, seed);
   scene.sharedData.add(WORLD, world);
+  // telemetry: the seed goes to the session recording's header
+  scene.sharedData.add(MAP_SEED, seed);
   scene.sharedData.add(CAMP_STORE, new Stock(STORAGE.start));
   scene.sharedData.add(BUILD_SPACE, new BuildSpace(MAP_GEN.world.tileInPixels));
   // made before the systems, the intro puts it on the scene
-  const shaft = new Shaft({ position: { x: shaftColumns(world).from * MAP_GEN.world.tileInPixels, y: 0 }, seed: seed });
+  const shaft = new Shaft({
+    position: {
+      x: shaftColumns(world).from * MAP_GEN.world.tileInPixels,
+      y: 0,
+    },
+    seed: seed,
+  });
   scene.sharedData.add(MINE_SHAFT, shaft);
 
   scene.addSystem(GameEvents);
@@ -103,6 +119,8 @@ export function startGame(seed: number) {
   scene.addSystem(LookDebug);
   scene.addSystem(VfxDebug);
   scene.addSystem(MapGenDebug);
+  scene.addSystem(RecordDebug);
+  scene.addSystem(BalanceDebug);
 
   if (!isIntroEnabled()) scene.spawnActor(shaft);
 }

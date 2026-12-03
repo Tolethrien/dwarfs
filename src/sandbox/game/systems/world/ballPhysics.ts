@@ -4,6 +4,7 @@ import AxiomMath from "@axiom/math";
 import Vec2 from "@axiom/vec2";
 import Collision, { type SweepHit } from "@axiom/collision";
 import SpatialGrid from "@axiom/SpatialGrid";
+import type { Signal } from "@axiom/events";
 import Time from "@engine/time";
 import type Ball from "../../components/dwarfs/ball";
 import { BLOCKS } from "../../content/blocks";
@@ -21,8 +22,21 @@ export const PHYS = {
   minBounceAngle: AxiomMath.degToRad(8),
 };
 
+// telemetry: the session recording follows every ball through these
+export interface BallBodyHit {
+  ball: Ball;
+  kind: string;
+}
+export interface BallsSignals {
+  launched: Signal<Ball>;
+  landed: Signal<Ball>;
+  bodyHit: Signal<BallBodyHit>;
+}
+
 export interface SolidBody {
   readonly id: symbol;
+  // telemetry: what the ball bounced off, for the session recording
+  readonly kind?: string;
   readonly rect: Rect;
   // extra random angle added on bounce (radians), on top of PHYS.bounceSpread
   readonly bounceSpread?: number;
@@ -53,12 +67,14 @@ export default class BallPhysics extends PragmaSystem {
     cast: { radius: 0, maxDistance: 0, ball: null as Ball | null },
   };
   declare private terrain: Terrain;
+  declare private events: GameEvents; // telemetry: ball signals
 
   awake(): void {
     this.terrain = this.scene.getSystem(Terrain);
     const cell = this.terrain.tile * PHYS.bodyCellTiles;
     this.bodies = new SpatialGrid({ width: cell, height: cell });
     const events = this.scene.getSystem(GameEvents);
+    this.events = events; // telemetry: ball signals
     this.connect(events.terrain.mined, (tile) => {
       const drop = BLOCKS[tile.type].drops;
       if (drop) tile.hit.by.storage.stock.addAll(rollResources(drop));
@@ -70,11 +86,14 @@ export default class BallPhysics extends PragmaSystem {
   }
 
   public register(ball: Ball) {
+    if (this.balls.has(ball)) return; // telemetry: one launch signal per flight
     this.balls.add(ball);
+    this.events.balls.launched.emit(ball); // telemetry: ball signals
   }
 
   public unregister(ball: Ball) {
-    this.balls.delete(ball);
+    if (!this.balls.delete(ball)) return; // telemetry: one landing signal per flight
+    this.events.balls.landed.emit(ball); // telemetry: ball signals
   }
 
   public registerBody(body: SolidBody) {
@@ -201,6 +220,7 @@ export default class BallPhysics extends PragmaSystem {
       direction: { x: direction.x, y: direction.y },
       piercing: ball.piercing,
     };
+    this.events.balls.bodyHit.emit({ ball: ball, kind: body.kind ?? "body" }); // telemetry: ball signals
     return body.onHit(ball, hit);
   }
 

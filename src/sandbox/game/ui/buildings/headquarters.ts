@@ -30,6 +30,10 @@ export interface HeadquartersActions {
   hasBuilding: (id: BuildingsID) => boolean;
   missing: (cost: ResourceCost) => [ResourcesID, number][];
   upgrade: () => void;
+  paydayHour: number;
+  crew: () => number;
+  dailyWages: () => number;
+  beer: () => number;
   shipmentHour: number;
   shipmentStone: number;
   shipmentBeer: number;
@@ -64,6 +68,7 @@ export default class HeadquartersUI {
     text(parent, `Mine level ${level}`);
     text(parent, `The shaft reaches ${this.actions.shaftLimit(level)} tiles deep`, { color: UI_THEME.colors.muted });
     this.buildUpgrade(parent, level);
+    this.buildWages(parent);
     this.buildShipment(parent);
   }
 
@@ -121,6 +126,21 @@ export default class HeadquartersUI {
       () => confirm(this.window, `Raise the headquarters to level ${level + 1}?`, () => this.actions.upgrade()),
       { sprite: "red", disabled: missingBuilding },
     );
+  }
+
+  private buildWages(parent: UINode) {
+    const actions = this.actions;
+    const section = header(parent, "Daily wages");
+    text(section, `Paid to the whole crew every day at ${hourText(actions.paydayHour)}`, { color: UI_THEME.colors.muted });
+    const line = row(section, { align: "between" });
+    text(line, () => `Next payday · ${actions.crew()} dwarfs`);
+    text(line, () => `${formatAmount(ResourcesID.beer, actions.dailyWages())} beer`);
+    text(section, () => this.wagesShortText(), { color: UI_THEME.colors.lacking });
+  }
+
+  private wagesShortText() {
+    const short = this.actions.dailyWages() - this.actions.beer();
+    return short > 0 ? `${formatAmount(ResourcesID.beer, short)} beer short — the cellar goes below zero` : "";
   }
 
   private buildShipment(parent: UINode) {

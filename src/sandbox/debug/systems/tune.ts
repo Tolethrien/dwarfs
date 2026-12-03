@@ -18,6 +18,8 @@ import { SMELTER } from "../../game/components/buildings/smelter";
 import { HEADQUARTERS } from "../../game/components/buildings/headquarters";
 import { TAVERN } from "../../game/components/buildings/tavern";
 import { MORALE } from "../../game/components/dwarfs/morale";
+import { SENIORITY } from "../../game/components/dwarfs/seniority";
+import { AGH_UPGRADE_IDS, AGH_UPGRADES } from "../../game/content/agh";
 import { BALL } from "../../game/components/dwarfs/ball";
 import { LAUNCHER } from "../../game/components/mine/launcher";
 import { STATION } from "../../game/actors/station";
@@ -51,7 +53,7 @@ const STEP = { decimal: 0.1 };
 const STAT_EFFECTS = {
   add: { make: add, key: "amount", neutral: 0, sign: "+" },
   multiply: { make: multiply, key: "factor", neutral: 1, sign: "×" },
-  gear: ["power", "bph", "speed"] as StatName[],
+  gear: ["power", "speed"] as StatName[],
 };
 
 type StatKind = "add" | "multiply";
@@ -267,7 +269,8 @@ export default class TuneDebug extends PragmaSystem {
             [
               ref(data, "speed", path, "Speed", `How fast its ball flies: speed × ${BALL.pixelsPerSpeed} px a second (Ball page)`),
               ref(data, "power", path, "Damage", "Taken off a block's strength each hit"),
-              ref(data, "bph", path, "Beer per hour", "Its wage: beer a game hour of its shift, paid when ordered"),
+              ref(data, "wage", path, "Daily wage", "Beer paid every morning at 8:00 to each hired one"),
+              ref(data, "hireCost", path, "Hire cost (beer)", "Beer its application costs to hire in the tavern"),
               ...effectRefs(data.effects, path),
             ],
             this.statsChanged,
@@ -432,13 +435,6 @@ export default class TuneDebug extends PragmaSystem {
         ref(TAVERN, "applications", "TAVERN", "Most applications", "Applicants waiting at once, no new ones past it"),
         ref(TAVERN, "perDay", "TAVERN", "New a day", "Applicants arriving each day"),
         ref(TAVERN, "arrivalHour", "TAVERN", "Arrive at hour", "Game hour the day's applicants come", [0, CALENDAR.hoursPerDay - 1, 1]),
-        {
-          owner: TAVERN.hireCost,
-          key: String(ResourcesID.beer),
-          path: "TAVERN.hireCost[beer]",
-          label: "Hire cost (beer)",
-          hint: "Beer a new dwarf costs to hire",
-        },
       ]),
     ]);
     tunePage(
@@ -564,7 +560,10 @@ export default class TuneDebug extends PragmaSystem {
         ...HEADQUARTERS.levels.flatMap((level, index) =>
           level.cost ? [{ name: `Headquarters level ${index + 1}`, cost: costText(level.cost) }] : [],
         ),
-        { name: "Hire a dwarf", cost: costText(TAVERN.hireCost) },
+        ...IDS.classes.map((id) => ({ name: `Hire a ${MAIN_TRAITS[id].name}`, cost: amountText(ResourcesID.beer, MAIN_TRAITS[id].hireCost) })),
+        ...IDS.classes.map((id) => ({ name: `${MAIN_TRAITS[id].name} daily wage`, cost: amountText(ResourcesID.beer, MAIN_TRAITS[id].wage) })),
+        ...AGH_UPGRADE_IDS.flatMap((id) => AGH_UPGRADES[id].levels.map((level) => ({ name: `AGH: ${level.title}`, cost: costText(level.cost) }))),
+        { name: "Promote to foreman", cost: costText(SENIORITY.promotionCost) },
       ],
     }));
   }

@@ -36,7 +36,7 @@ export default class Structure extends PragmaActor {
               },
             },
     });
-    if (props.solid) this.addComponent(SolidBody, { rect: props.rect });
+    if (props.solid) this.addComponent(SolidBody, { rect: props.rect, kind: props.name }); // telemetry: body kind
     if (props.hp !== undefined) this.addComponent(Durability, { maxHp: props.hp });
     if (props.look !== undefined) this.addComponent(RectLook, { rect: props.rect, look: props.look });
   }

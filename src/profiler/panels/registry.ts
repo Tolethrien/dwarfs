@@ -25,6 +25,15 @@ import { watchStore } from "../watch/store";
 import { coroutineStore } from "../coroutines/store";
 import CoroutinesRunningPanel from "./coroutines/running";
 import CoroutinesFinishedPanel from "./coroutines/finished";
+import SessionsStockPanel from "./sessions/stock";
+import SessionsEfficiencyPanel from "./sessions/efficiency";
+import SessionsBeerPanel from "./sessions/beer";
+import SessionsGoalsPanel from "./sessions/goals";
+import SessionsBottleneckPanel from "./sessions/bottleneck";
+import SessionsTempoPanel from "./sessions/tempo";
+import SessionsInvestmentsPanel from "./sessions/investments";
+import SessionsStocksPanel from "./sessions/stocks";
+import SessionsBalancePanel from "./sessions/balance";
 
 export interface PanelDefinition {
   title: string | (() => string);
@@ -39,6 +48,15 @@ export interface PanelDefinition {
 }
 
 export const PANELS = {
+  sessionsStock: { title: "Stock", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsStockPanel },
+  sessionsEfficiency: { title: "Ball efficiency", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsEfficiencyPanel },
+  sessionsBeer: { title: "Beer by day", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsBeerPanel },
+  sessionsBottleneck: { title: "Directive: hours to afford", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsBottleneckPanel },
+  sessionsGoals: { title: "Goals: unlocked, affordable, done", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsGoalsPanel },
+  sessionsTempo: { title: "Tempo", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsTempoPanel },
+  sessionsInvestments: { title: "Investments", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsInvestmentsPanel },
+  sessionsStocks: { title: "Stocks and zone", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsStocksPanel },
+  sessionsBalance: { title: "Phase balance", size: { w: 12, h: 18 }, share: 0.5, fit: true, component: SessionsBalancePanel },
   auroraFrame: {
     title: "GPU frame",
     size: { w: 8, h: 6 },

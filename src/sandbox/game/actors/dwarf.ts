@@ -14,6 +14,7 @@ import Lamp from "../components/common/lamp";
 import Revealer from "../components/common/revealer";
 import Travel from "../components/common/travel";
 import Morale from "../components/dwarfs/morale";
+import Seniority from "../components/dwarfs/seniority";
 import type Buffs from "../systems/dwarfs/buffs";
 import type Workforce from "../systems/dwarfs/workforce";
 import type GameEvents from "../systems/core/gameEvents";
@@ -68,5 +69,6 @@ export default class Dwarf extends PragmaActor {
     this.addComponent(Revealer, { radius: DWARF.reveal, onStart: false });
     this.addComponent(Travel);
     this.addComponent(Morale);
+    this.addComponent(Seniority);
   }
 }

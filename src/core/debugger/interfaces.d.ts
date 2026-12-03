@@ -20,6 +20,7 @@ import type {
 } from "./modules/tweak/report";
 import type Coroutine from "@engine/coroutines/coroutine";
 import type { GameReport } from "./modules/game/report";
+import type { BalanceReport, RecordLine } from "./modules/record/report";
 
 export interface ILogHandle {
   log(...args: unknown[]): void;
@@ -246,6 +247,23 @@ export interface IGameModule {
   connect<Key extends keyof GameReport>(key: Key, source: () => GameReport[Key]): void;
   endFrame(): void;
 }
+// the game side of a recording
+export interface RecordSource {
+  // writes the header and starts collecting
+  begin(note: string): void;
+  // writes the summary and stops collecting, the file closes right after
+  end(): void;
+}
+export interface IRecordModule {
+  readonly isRecording: boolean;
+  // one game at a time: a new source (or null) ends the running recording first
+  connect(source: RecordSource | null): void;
+  start(note?: string): void;
+  stop(): void;
+  write(line: RecordLine): void;
+  // a phase balance, to its own file
+  saveBalance(report: BalanceReport): void;
+}
 export interface IDebug {
   performance: IPerformanceModule;
   aurora: IAuroraModule;
@@ -256,4 +274,5 @@ export interface IDebug {
   camera: ICameraModule;
   coroutines: ICoroutineModule;
   game: IGameModule;
+  record: IRecordModule;
 }

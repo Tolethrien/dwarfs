@@ -3,8 +3,9 @@ import { assert } from "@axiom/utils";
 import { debug } from "@debug";
 import Tavern, { TAVERN } from "../../game/components/buildings/tavern";
 import { BUILDINGS, BuildingsID } from "../../game/content/structures";
-import { formatAmount, RESOURCE_IDS, RESOURCES } from "../../game/content/resources";
-import { costText } from "../format";
+import { formatAmount, RESOURCE_IDS, RESOURCES, ResourcesID } from "../../game/content/resources";
+import { MAIN_TRAIT_IDS, MAIN_TRAITS } from "../../game/content/traits";
+import { amountText } from "../format";
 import Buildings from "../../game/systems/mine/buildings";
 import Discovery from "../../game/systems/world/discovery";
 import Terrain from "../../game/systems/world/terrain";
@@ -90,7 +91,7 @@ export default class CampDebug extends PragmaSystem {
         limit: TAVERN.applications,
         perDay: TAVERN.perDay,
         arrivalHour: TAVERN.arrivalHour,
-        hireCost: costText(TAVERN.hireCost),
+        hireCost: MAIN_TRAIT_IDS.map((id) => `${MAIN_TRAITS[id].name} ${amountText(ResourcesID.beer, MAIN_TRAITS[id].hireCost)}`).join(" · "),
       };
     });
   }

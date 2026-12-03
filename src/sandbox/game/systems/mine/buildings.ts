@@ -130,11 +130,12 @@ export default class Buildings extends PragmaSystem {
   public show(id: BuildingsID, shown: boolean) {
     const built = this.built.get(id);
     assert(built !== undefined, `No ${BUILDINGS[id].name} is built to show`);
+    const appeared = shown && !built.actor.getVisibility();
     built.actor.setVisibility(shown);
     this.transport.setDoor(id, shown ? built.place : undefined);
     this.maskMist();
     this.events.buildings.changed.emit(undefined);
-    if (shown) this.events.buildings.built.emit(id);
+    if (appeared) this.events.buildings.built.emit(id);
   }
 
   // the deepest row the shaft may be dug to

@@ -68,20 +68,20 @@ export interface BuildElementData {
 }
 
 const COSTS = {
-  shaft20: { [ResourcesID.stone]: 200, [ResourcesID.beer]: 50 } as ResourceCost,
-  shaft30: { [ResourcesID.stone]: 350, [ResourcesID.beer]: 80 } as ResourceCost,
+  shaft20: { [ResourcesID.stone]: 200 } as ResourceCost,
+  shaft30: { [ResourcesID.stone]: 350 } as ResourceCost,
   shaftLauncher: { [ResourcesID.stone]: 20 } as ResourceCost,
   crackLauncher: { [ResourcesID.stone]: 30 } as ResourceCost,
-  tavern: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
-  brewery: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
-  smelter: { [ResourcesID.stone]: 50, [ResourcesID.beer]: 100 } as ResourceCost,
+  tavern: { [ResourcesID.stone]: 50 } as ResourceCost,
+  brewery: { [ResourcesID.stone]: 50 } as ResourceCost,
+  smelter: { [ResourcesID.stone]: 50 } as ResourceCost,
   market: { [ResourcesID.stone]: 50, [ResourcesID.wood]: 20 } as ResourceCost,
   agh: { [ResourcesID.stone]: 100, [ResourcesID.ironBars]: 5 } as ResourceCost,
-  station: { [ResourcesID.stone]: 150, [ResourcesID.beer]: 30 } as ResourceCost,
+  station: { [ResourcesID.stone]: 150 } as ResourceCost,
   rail: { [ResourcesID.stone]: 5 } as ResourceCost,
   shaftJoint: { [ResourcesID.stone]: 20 } as ResourceCost,
   palisade: { [ResourcesID.wood]: 5 } as ResourceCost,
-  metalPalisade: { [ResourcesID.ironBars]: 15, [ResourcesID.stone]: 10 } as ResourceCost,
+  metalPalisade: { [ResourcesID.ironBars]: 3, [ResourcesID.stone]: 10 } as ResourceCost,
 };
 
 export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {

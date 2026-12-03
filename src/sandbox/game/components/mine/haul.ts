@@ -6,6 +6,7 @@ import Cargo from "../../actors/cargo";
 import Travel from "../common/travel";
 import Storage from "../common/storage";
 import { BuildingsID } from "../../content/structures";
+import { FlowID } from "../../content/resources";
 import { CAMP_STORE } from "../../sceneData";
 import Transport, { type RideOrder } from "../../systems/mine/transport";
 import GameEvents from "../../systems/core/gameEvents";
@@ -54,7 +55,7 @@ export default class Haul extends PragmaComponent {
 
   private land(cargo: Cargo, station?: Station) {
     const to = station?.getAlive() ? storageOf(station).stock : this.store;
-    storageOf(cargo).stock.moveAllTo(to);
+    storageOf(cargo).stock.moveAllTo(to, FlowID.mined); // telemetry: flow reason
     this.scene.deleteActor(cargo);
   }
 }

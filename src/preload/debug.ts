@@ -24,6 +24,11 @@ import type {
   CommandRegistryMessage,
 } from "../core/debugger/modules/command/report";
 import type {
+  RecordFileInfo,
+  RecordMessage,
+  RecordState,
+} from "../core/debugger/modules/record/report";
+import type {
   TweakInput,
   TweakMessage,
   TweakRegistry,
@@ -98,6 +103,17 @@ export const DEBUG = {
     ipcRenderer.send("debug:tweakInput", input),
   onTweakInput: (callback: (input: TweakInput) => void) =>
     on("debug:tweakInput", callback),
+  //record
+  sendRecord: (message: RecordMessage) => ipcRenderer.send("debug:record", message),
+  onRecordStart: (callback: (note: string) => void) => on("debug:recordStart", callback),
+  onRecordStop: (callback: () => void) => on("debug:recordStop", callback),
+  startRecording: (note: string) => ipcRenderer.send("debug:recordStart", note),
+  stopRecording: () => ipcRenderer.send("debug:recordStop"),
+  onRecordState: (callback: (state: RecordState) => void) => on("debug:recordState", callback),
+  getRecordState: () => ipcRenderer.invoke("debug:recordState") as Promise<RecordState>,
+  listRecords: () => ipcRenderer.invoke("debug:recordList") as Promise<RecordFileInfo[]>,
+  readRecord: (name: string) => ipcRenderer.invoke("debug:recordRead", name) as Promise<string>,
+  onRecordFiles: (callback: () => void) => on("debug:recordFiles", callback),
   //reload
   onGameReloaded: (callback: () => void) => on("debug:gameReloaded", callback),
   onProfilerState: (callback: (isOpen: boolean) => void) =>

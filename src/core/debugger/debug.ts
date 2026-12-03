@@ -9,6 +9,7 @@ import { DevTweak } from "./modules/tweak/tweak";
 import { CameraDevModule } from "./modules/camera/camera";
 import { DevCoroutines } from "./modules/coroutines/coroutines";
 import { DevGame } from "./modules/game/game";
+import { DevRecord } from "./modules/record/record";
 export class Debug {
   // first: the other modules log through it
   public log = new DevLogger({ mirrorToDevtools: CAPTURE.mirrorToDevtools });
@@ -20,6 +21,7 @@ export class Debug {
   public camera = new CameraDevModule(this.tweak, this.command, this.log.named("Camera"));
   public coroutines = new DevCoroutines();
   public game = new DevGame();
+  public record = new DevRecord(this.command, this.log.named("Record"));
   constructor() {
     captureErrors(this.log);
     profilerState.connect();

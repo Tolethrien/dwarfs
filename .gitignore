@@ -97,6 +97,9 @@ planImple.md
 *.dwb
 # debugger log dumps
 .MisaLogs/
+# session recordings stay local, only the analysis checklist is versioned
+.MisaRecords/*
+!.MisaRecords/ANALIZA.md
 # game saves and dumps
 gameData/
 

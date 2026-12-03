@@ -12,9 +12,11 @@ import Effects from "../components/dwarfs/effects";
 import Equipment from "../components/dwarfs/equipment";
 import Outfit from "../components/dwarfs/outfit";
 import Morale from "../components/dwarfs/morale";
+import Seniority, { SENIORITY } from "../components/dwarfs/seniority";
 import { STAT_NAMES, type ClassStat } from "../effects/effect";
 import { SPECIAL_BEERS } from "../content/beers";
 import { DwarfRank } from "../content/dwarfs";
+import { formatCost, formatMissing, type ResourcesID, type ResourceCost } from "../content/resources";
 import { FOREMAN_TRAIT, MAIN_TRAITS, TRAITS, WORKER_TRAITS, type TraitData } from "../content/traits";
 import { BASE_GEAR, GEAR_SLOT_NAMES, GEAR_SLOTS, ITEMS, RARITIES, type GearSlot } from "../content/gear";
 import type Workforce from "../systems/dwarfs/workforce";
@@ -30,6 +32,10 @@ import { bar } from "./elements/bar";
 export interface DwarfCardActions {
   previous: (dwarf: Dwarf) => Dwarf;
   next: (dwarf: Dwarf) => Dwarf;
+  promotion: (dwarf: Dwarf) => string | undefined;
+  promotionCost: ResourceCost;
+  lacking: (cost: ResourceCost) => [ResourcesID, number][];
+  promote: (dwarf: Dwarf) => boolean;
 }
 interface ButtonLook {
   size: Size2D;
@@ -54,9 +60,9 @@ const CARD = {
   beer: { text: { x: 204, y: 104 }, slot: { x: 546, y: 104, size: 48 } },
   equipment: { x: 42, y: 196, size: 56, gap: 12 },
   stats: { x: 42, y: 304, width: 250, rowHeight: 22 },
-  morale: { x: 42, y: 404, width: 250, gap: 4 },
+  morale: { x: 42, y: 426, width: 250, gap: 4 },
   traits: { x: 334, y: 196, width: 276, gap: 10 },
-  buttons: { y: 466, x: { previous: 28, next: 488 } },
+  buttons: { y: 466, x: { previous: 28, promote: 258, next: 488 } },
   labelHeight: 24,
 };
 const BUTTON: Record<"wide" | "close", ButtonLook> = {
@@ -91,6 +97,7 @@ export default class DwarfCardUI {
   private readonly slotMarks = new Map<GearSlot, UINode>();
   private readonly slots = new Map<GearSlot, UINode>();
   private workerGearLabel: UINode | undefined;
+  private promoteButton: UIButton | undefined;
 
   constructor(
     private readonly actions: DwarfCardActions,
@@ -107,6 +114,7 @@ export default class DwarfCardUI {
       this.showSlots();
       this.paintSlotMarks();
       this.moraleNode?.setActive(this.moraleShown);
+      this.showPromotion(this.dwarf);
     }
     this.window.update();
   }
@@ -151,6 +159,29 @@ export default class DwarfCardUI {
     this.addButton(card, "Next", { x: row.x.next, y: row.y }, BUTTON.wide, () =>
       this.open(this.actions.next(this.current)),
     );
+    this.promoteButton = this.addButton(card, "Promote", { x: row.x.promote, y: row.y }, BUTTON.wide, () =>
+      this.actions.promote(this.current),
+    );
+    tooltip(this.promoteButton, () => this.promotionText(this.current));
+  }
+
+  private showPromotion(dwarf: Dwarf) {
+    const button = this.promoteButton;
+    if (!button) return;
+    const traits = this.traits(dwarf);
+    button.setActive(!traits.foreman && MAIN_TRAITS[traits.main].canBeForeman);
+    const blocked =
+      this.actions.promotion(dwarf) !== undefined || this.actions.lacking(this.actions.promotionCost).length > 0;
+    button.input = blocked ? "disabled" : "absorb";
+  }
+
+  private promotionText(dwarf: Dwarf) {
+    const lines = [`Train into a foreman for ${formatCost(this.actions.promotionCost)}`];
+    const problem = this.actions.promotion(dwarf);
+    const lacking = this.actions.lacking(this.actions.promotionCost);
+    if (problem !== undefined) lines.push(problem);
+    else if (lacking.length > 0) lines.push(`Missing: ${formatMissing(lacking)}`);
+    return lines.join("\n");
   }
 
   private addBeer(card: UINode) {
@@ -310,8 +341,9 @@ export default class DwarfCardUI {
     const lines: { label: string; stat: ClassStat }[] = [
       { label: STAT_NAMES.speed, stat: "speed" },
       { label: STAT_NAMES.power, stat: "power" },
-      { label: STAT_NAMES.bph, stat: "bph" },
+      { label: STAT_NAMES.wage, stat: "wage" },
     ];
+    this.addSeniority(card, lines.length);
     lines.forEach((line, index) => {
       const row = Navi.append(
         new UINode({
@@ -368,7 +400,40 @@ export default class DwarfCardUI {
     const effects = this.current.getComponent(Effects);
     assert(effects !== undefined, `Dwarf ${this.current.name} has no Effects`);
     const value = Math.round(effects[stat] * 10) / 10;
-    return stat === "bph" ? `${value} L/h` : `${value}`;
+    return stat === "wage" ? `${value} L/day` : `${value}`;
+  }
+
+  private addSeniority(card: UINode, index: number) {
+    const stats = CARD.stats;
+    const row = Navi.append(
+      new UINode({
+        position: { x: px(stats.x), y: px(stats.y + CARD.labelHeight + index * stats.rowHeight) },
+        size: { width: px(stats.width), height: px(stats.rowHeight) },
+        input: "none",
+        style: {
+          backgroundColor: UI_THEME.colors.transparent,
+          layout: "stack",
+          direction: "row",
+          alignMain: "between",
+        },
+      }),
+      card,
+    );
+    text(row, "Years of work", { color: LOOK.muted, size: LOOK.textSize.body });
+    text(row, () => this.seniorityText(this.current), { color: LOOK.text, size: LOOK.textSize.body });
+    tooltip(
+      row,
+      `Every ${SENIORITY.hoursPerLevel} worked hours: +${SENIORITY.bonus * 100}% base damage and wage, up to ${SENIORITY.maxLevel} times`,
+    );
+  }
+
+  private seniorityText(dwarf: Dwarf) {
+    const seniority = dwarf.getComponent(Seniority);
+    assert(seniority !== undefined, `Dwarf ${dwarf.name} has no Seniority`);
+    const hours = Math.floor(seniority.workedHours);
+    if (seniority.isMaxed) return `${seniority.level}/${SENIORITY.maxLevel} · ${hours} h`;
+    const next = (seniority.level + 1) * SENIORITY.hoursPerLevel;
+    return `${seniority.level}/${SENIORITY.maxLevel} · ${hours}/${next} h`;
   }
 
   private addTraitList(card: UINode) {

@@ -4,7 +4,7 @@ import type { Signal } from "@axiom/events";
 import GameEvents from "../../systems/core/gameEvents";
 import Phases from "../../systems/core/phases";
 import { PhaseID } from "../../content/phases";
-import { formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
+import { FlowID, formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
 import { BUILDINGS, BuildingsID, STRUCTURES } from "../../content/structures";
 import { CAMP_BUILDINGS } from "../../sceneData";
 import type Buildings from "../../systems/mine/buildings";
@@ -12,6 +12,7 @@ import Storage, { type ResourceChange } from "../common/storage";
 import ResourcesHud from "../../ui/hud/resources";
 import StorageUI from "../../ui/storage";
 import PlayerStats from "../../systems/core/playerStats";
+import Roster from "../../systems/dwarfs/roster";
 import Calendar, { type Alarm } from "../../systems/core/calendar";
 import HeadquartersUI from "../../ui/buildings/headquarters";
 import { toast } from "../../ui/elements/toast";
@@ -30,12 +31,20 @@ export interface StoneShipment {
   beer: number;
 }
 
+// telemetry: the shipment settings changed, for the session recording
+export interface ShipmentSettings {
+  daily: number;
+  reserve: number;
+}
+
 export interface HeadquartersSignals {
   upgraded: Signal<number>;
   shipped: Signal<StoneShipment>;
+  shipmentSet: Signal<ShipmentSettings>; // telemetry: shipment settings
 }
 
-// levels: from level 1 on; subsidy: the Party's daily beer during Phase 1, until Phase 2 begins
+// levels: from level 1 on; subsidy: the Party's daily beer during Phase 1, until Phase 2 begins;
+// bailout: in Phase 1 the Party tops the beer up to this when the wages took it to zero or below
 export const HEADQUARTERS = {
   levels: [
     { shaft: 0 },
@@ -46,8 +55,9 @@ export const HEADQUARTERS = {
       shaft: 90,
     },
   ] as HeadquartersLevel[],
-  subsidy: { hour: 12, beer: 100 },
-  shipment: { hour: 20, stone: 2, beer: 1, step: 1 },
+  subsidy: { hour: 12, beer: 10 },
+  shipment: { hour: 20, stone: 20, beer: 1, step: 1 },
+  bailout: { beer: 10 },
 };
 
 // the deepest row the shaft may reach at a level; no headquarters, no deeper than the first segment
@@ -64,6 +74,7 @@ export default class Headquarters extends PragmaComponent {
   declare private storageUI: StorageUI;
   declare private buildings: Buildings;
   declare private events: GameEvents;
+  declare private gamePhases: Phases;
   declare private window: HeadquartersUI;
   declare private subsidy: Alarm;
   declare private shipping: Alarm;
@@ -94,9 +105,11 @@ export default class Headquarters extends PragmaComponent {
     const shipment = HEADQUARTERS.shipment;
     const calendar = this.scene.getSystem(Calendar);
     const phases = this.scene.getSystem(Phases);
+    this.gamePhases = phases;
+    this.connect(this.events.dwarfs.wagesPaid, () => this.bailOut());
     this.subsidy = calendar.alarm(
       { hour: subsidy.hour, everyDays: 1 },
-      () => this.store.add(ResourcesID.beer, subsidy.beer),
+      () => this.store.add(ResourcesID.beer, subsidy.beer, FlowID.subsidy), // telemetry: flow reason
       { from: () => this.actor.getVisibility(), until: () => phases.isAtLeast(PhaseID.phase2) },
     );
     this.shipping = calendar.alarm(
@@ -105,7 +118,12 @@ export default class Headquarters extends PragmaComponent {
       { from: () => this.actor.getVisibility() },
     );
     const playerStats = this.scene.getSystem(PlayerStats);
+    const roster = this.scene.getSystem(Roster);
     this.window = new HeadquartersUI({
+      paydayHour: roster.paydayHour,
+      crew: () => roster.dwarfs.length,
+      dailyWages: () => roster.dailyWages,
+      beer: () => this.store.get(ResourcesID.beer),
       director: () => playerStats.name,
       setDirector: (name) => {
         const trimmed = name.trim();
@@ -158,23 +176,38 @@ export default class Headquarters extends PragmaComponent {
 
   private changeShipDaily(step: number) {
     this.shipment.daily = Math.max(0, this.shipment.daily + step * HEADQUARTERS.shipment.step);
+    this.events.headquarters.shipmentSet.emit({ ...this.shipment }); // telemetry: shipment settings
   }
 
   private changeShipReserve(step: number) {
     this.shipment.reserve = Math.max(0, this.shipment.reserve + step * HEADQUARTERS.shipment.step);
+    this.events.headquarters.shipmentSet.emit({ ...this.shipment }); // telemetry: shipment settings
   }
 
   private ship() {
     const stone = this.shippable();
     if (stone <= 0) return;
     const beer = (stone * HEADQUARTERS.shipment.beer) / HEADQUARTERS.shipment.stone;
-    if (!this.store.pay({ [ResourcesID.stone]: stone })) return;
-    this.store.add(ResourcesID.beer, beer);
+    if (!this.store.pay({ [ResourcesID.stone]: stone }, FlowID.stoneShipment)) return; // telemetry: flow reason
+    this.store.add(ResourcesID.beer, beer, FlowID.stoneShipment); // telemetry: flow reason
     toast(
       `Shipped ${formatAmount(ResourcesID.stone, stone)} stone for ${formatAmount(ResourcesID.beer, beer)} beer`,
       "success",
     );
     this.events.headquarters.shipped.emit({ stone: stone, beer: beer });
+  }
+
+  private bailOut() {
+    if (this.gamePhases.isAtLeast(PhaseID.phase2)) return;
+    const beer = this.store.get(ResourcesID.beer);
+    if (beer > 0) return;
+    const topUp = HEADQUARTERS.bailout.beer - beer;
+    this.store.add(ResourcesID.beer, topUp, FlowID.bailout); // telemetry: flow reason
+    this.events.inbox.push.emit({
+      kind: "important",
+      title: `The Party covers your wages: ${formatAmount(ResourcesID.beer, topUp)} beer`,
+      body: "The morning wages emptied the cellar. The Central Committee sends a barrel this time — the outpost is expected to stand on its own once Phase 2 begins.",
+    });
   }
 
   private upgrade() {
@@ -185,11 +218,11 @@ export default class Headquarters extends PragmaComponent {
       toast(`Requires: ${missingBuildings.map((id) => BUILDINGS[id].name).join(", ")}`, "error");
       return;
     }
-    if (!this.store.pay(next.cost)) {
+    if (!this.store.pay(next.cost, FlowID.hqUpgrade)) { // telemetry: flow reason
       toast("Not enough resources", "error");
       return;
     }
-    if (next.rewards) this.store.addAll(next.rewards);
+    if (next.rewards) this.store.addAll(next.rewards, FlowID.hqReward); // telemetry: flow reason
     this.level++;
     toast(`The mine is level ${this.level} now`, "success");
     this.window.close();

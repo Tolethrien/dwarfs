@@ -15,6 +15,7 @@ import Drinker from "./drinker";
 import Equipment from "./equipment";
 import Outfit from "./outfit";
 import Ball from "./ball";
+import Seniority from "./seniority";
 
 export interface EffectsSignals {
   statsChanged: Signal<Dwarf | "all">;
@@ -27,7 +28,7 @@ interface EffectsProps {
 }
 
 // every effect the dwarf has now (the class, the foreman's trait, the traits, the beer, a worker's
-// base gear and AGH traits or a foreman's items) and what they give; summed again only after a change,
+// base gear and AGH traits or a foreman's items, its seniority) and what they give; summed again only after a change,
 // physics and the card read the ready numbers; the timed ones (TimedStat) are added on top at every
 // read, only for dwarfs that have them; the buffs come summed for the whole mine, added at every read
 export default class Effects extends PragmaComponent {
@@ -73,8 +74,8 @@ export default class Effects extends PragmaComponent {
     return this.stat("power");
   }
 
-  public get bph() {
-    return this.stat("bph");
+  public get wage() {
+    return this.stat("wage");
   }
 
   public get flight(): Readonly<FlightModifiers> {
@@ -152,6 +153,9 @@ export default class Effects extends PragmaComponent {
     }
     for (const trait of traits.list) this.active.push(...TRAITS[trait].effects);
     if (drinker.specialBeer !== undefined) this.active.push(...SPECIAL_BEERS[drinker.specialBeer].effects);
+    const seniority = this.getSibling(Seniority);
+    assert(seniority !== undefined, `Effects needs Seniority on actor: ${this.actor.ID.description}`);
+    this.active.push(...seniority.effectsFor(this.base));
 
     for (const name of STATS) {
       this.modifiers[name] = { add: 0, multiply: 1 };

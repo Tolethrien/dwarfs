@@ -3,8 +3,13 @@ import { BlocksID } from "./blocks";
 import { formatAmount, RESOURCES, ResourcesID } from "./resources";
 import { RecipeID, RECIPES } from "./smelter";
 import { BuildingsID } from "./structures";
-import { MainTraitsID, TraitsID } from "./traits";
+import { MAIN_TRAITS, MainTraitsID, TraitsID } from "./traits";
 import { describeResourceDrop } from "../drops/resources";
+
+function classFacts(main: MainTraitsID) {
+  const data = MAIN_TRAITS[main];
+  return [`Base DMG: ${data.power}`, `Speed: ${data.speed}`, `Hiring: ${data.hireCost} L`, `Wage: ${data.wage} L/day`];
+}
 
 export type GlossaryCategoryID = "mine" | "crew" | "structures" | "items" | "recipes" | "world";
 
@@ -194,7 +199,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "classes",
     title: "Intern",
     lore: "Fresh off the surface lift with a cheap pick and big ambitions. Cheap to keep in beer, slow on hard ore.",
-    facts: ["Base DMG: 3", "Speed: 3", "Wage: 2 L/h"],
+    facts: classFacts(MainTraitsID.intern),
     startsUnlocked: true,
   },
   {
@@ -202,7 +207,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "classes",
     title: "Miner",
     lore: "Seasoned hands who know how to read a seam and keep their footing when the tunnel shakes.",
-    facts: ["Base DMG: 4", "Speed: 3", "Wage: 4 L/h"],
+    facts: classFacts(MainTraitsID.miner),
     unlock: { kind: "class", main: MainTraitsID.miner },
   },
   {
@@ -210,7 +215,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "classes",
     title: "Pyro",
     lore: "Smells of saltpetre and singed beard. Every swing of his pick cracks the rock around it too, so stand well back.",
-    facts: ["Base DMG: 3", "Speed: 3", "Wage: 5 L/h", "Each strike also deals 3 DMG to adjacent blocks"],
+    facts: [...classFacts(MainTraitsID.pyro), "Each strike also deals 3 DMG to adjacent blocks"],
     unlock: { kind: "class", main: MainTraitsID.pyro },
   },
   {

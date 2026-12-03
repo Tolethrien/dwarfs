@@ -1,6 +1,6 @@
 import Grid from "@axiom/grid";
 import InputManager from "@engine/inputManager";
-import type { ResourceCost } from "../../content/resources";
+import { FlowID, type ResourceCost } from "../../content/resources";
 import { checkRules, type BuildContext, type BuildRule, type BuildTool, type Placement, type Refusal } from "../build";
 import { BUILD_LOOK } from "../look";
 
@@ -60,7 +60,7 @@ export function stamp<T extends Placement>(config: StampConfig<T>): BuildTool {
       rotateAnchor = undefined;
       const chosen = placement;
       if (config.confirm === false) {
-        if (!ctx.store.pay(config.cost)) return;
+        if (!ctx.store.pay(config.cost, FlowID.build, ctx.selectedName)) return; // telemetry: flow reason
         config.build(chosen, ctx);
         ctx.clearSelection();
         return;

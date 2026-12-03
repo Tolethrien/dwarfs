@@ -7,20 +7,37 @@ import Dwarf from "../../actors/dwarf";
 import Morale, { MORALE } from "../../components/dwarfs/morale";
 import Outfit from "../../components/dwarfs/outfit";
 import Shift from "../../components/dwarfs/shift";
+import Drinker from "../../components/dwarfs/drinker";
+import Equipment from "../../components/dwarfs/equipment";
+import Seniority, { SENIORITY } from "../../components/dwarfs/seniority";
+import type { Stock } from "../../components/common/storage";
 import Traits from "../../components/dwarfs/traits";
 import type Station from "../../actors/station";
 import { DwarfRank, getRandomDwarfLook, getRandomDwarfName } from "../../content/dwarfs";
 import { MAIN_TRAIT_IDS, MAIN_TRAITS, MainTraitsID, TraitsID } from "../../content/traits";
+import { FlowID, formatMissing, ResourcesID } from "../../content/resources";
+import { CAMP_STORE } from "../../sceneData";
+import { toast } from "../../ui/elements/toast";
 import Buffs from "./buffs";
 import Workforce from "./workforce";
 import GameEvents from "../core/gameEvents";
 import PlayerStats from "../core/playerStats";
+import Calendar, { type Alarm } from "../core/calendar";
+
+export interface WagesPaid {
+  beer: number;
+  dwarfs: number;
+}
 
 export interface RosterSignals {
   enlisted: Signal<MainTraitsID>;
+  dismissed: Signal<MainTraitsID>;
+  wagesPaid: Signal<WagesPaid>;
+  promoted: Signal<Dwarf>;
 }
 
-const ROSTER = { startMiners: 4 };
+// firstPayday: the game starts at the payday hour, the crew is paid from the next day on
+const ROSTER = { startMiners: 4, paydayHour: 8, firstPayday: 2 };
 
 export type DwarfState = "tavern" | "travelling" | "waiting" | "working" | "returning";
 
@@ -41,16 +58,23 @@ export default class Roster extends PragmaSystem {
   declare private workforce: Workforce;
   declare private events: GameEvents;
   declare private playerStats: PlayerStats;
+  declare private store: Stock;
+  private payday: Alarm | undefined;
   public createInstead: (() => Dwarf) | undefined;
 
   awake(): void {
     this.buffs = this.scene.getSystem(Buffs);
     this.workforce = this.scene.getSystem(Workforce);
     this.playerStats = this.scene.getSystem(PlayerStats);
+    this.store = this.scene.sharedData.require(CAMP_STORE);
     this.card = new DwarfCardUI(
       {
         previous: (dwarf) => this.neighbour(dwarf, -1),
         next: (dwarf) => this.neighbour(dwarf, 1),
+        promotion: (dwarf) => this.promotionProblem(dwarf),
+        promotionCost: SENIORITY.promotionCost,
+        lacking: (cost) => this.store.missing(cost),
+        promote: (dwarf) => this.promoteToForeman(dwarf),
       },
       this.workforce,
     );
@@ -64,6 +88,77 @@ export default class Roster extends PragmaSystem {
 
   start(): void {
     for (let index = 0; index < ROSTER.startMiners; index++) this.recruit(MainTraitsID.miner, DwarfRank.worker);
+    const calendar = this.scene.getSystem(Calendar);
+    this.payday = calendar.alarm({ hour: ROSTER.paydayHour, everyDays: 1 }, () => this.payWages(), {
+      from: () => calendar.day >= ROSTER.firstPayday,
+    });
+  }
+
+  destroy(): void {
+    this.payday?.cancel();
+    this.payday = undefined;
+  }
+
+  public get paydayHour() {
+    return ROSTER.paydayHour;
+  }
+
+  public get dailyWages() {
+    let beer = 0;
+    for (const dwarf of this.dwarfs) beer += this.wageOf(dwarf);
+    return beer;
+  }
+
+  private wageOf(dwarf: Dwarf) {
+    const drinker = dwarf.getComponent(Drinker);
+    assert(drinker !== undefined, `Dwarf ${dwarf.name} has no Drinker`);
+    return drinker.dailyWage;
+  }
+
+  // the whole crew, working or not; the beer may go below zero
+  private payWages() {
+    if (this.dwarfs.length === 0) return;
+    let beer = 0;
+    for (const dwarf of this.dwarfs) {
+      const wage = this.wageOf(dwarf);
+      this.store.charge({ [ResourcesID.beer]: wage }, FlowID.wage, MainTraitsID[this.traitsOf(dwarf).main]); // telemetry: flow reason
+      beer += wage;
+    }
+    this.events.dwarfs.wagesPaid.emit({ beer: beer, dwarfs: this.dwarfs.length });
+  }
+
+  public promotionProblem(dwarf: Dwarf): string | undefined {
+    const traits = this.traitsOf(dwarf);
+    if (traits.foreman) return "Already a foreman";
+    if (!MAIN_TRAITS[traits.main].canBeForeman) return `${MAIN_TRAITS[traits.main].name}s can't become foremen`;
+    const seniority = dwarf.getComponent(Seniority);
+    assert(seniority !== undefined, `Dwarf ${dwarf.name} has no Seniority`);
+    if (!seniority.isMaxed)
+      return `Needs ${SENIORITY.maxLevel * SENIORITY.hoursPerLevel} worked hours (${Math.floor(seniority.workedHours)} so far)`;
+    if (this.stateOf(dwarf) !== "tavern") return "Only in the tavern";
+    return undefined;
+  }
+
+  public promoteToForeman(dwarf: Dwarf) {
+    const problem = this.promotionProblem(dwarf);
+    if (problem !== undefined) {
+      toast(problem, "error");
+      return false;
+    }
+    const lacking = this.store.missing(SENIORITY.promotionCost);
+    if (lacking.length > 0) {
+      toast(`Not enough to promote ${dwarf.name}: ${formatMissing(lacking)} short`, "error");
+      return false;
+    }
+    this.store.pay(SENIORITY.promotionCost, FlowID.promotion, MainTraitsID[this.traitsOf(dwarf).main]); // telemetry: flow reason
+    dwarf.destroyComponent(Outfit);
+    dwarf.addComponent(Equipment);
+    dwarf.tags.delete(DwarfRank[DwarfRank.worker]);
+    dwarf.tags.add(DwarfRank[DwarfRank.foreman]);
+    this.traitsOf(dwarf).promote();
+    this.events.dwarfs.promoted.emit(dwarf);
+    toast(`${dwarf.name} is now a foreman`, "success");
+    return true;
   }
 
   update(): void {
@@ -143,6 +238,7 @@ export default class Roster extends PragmaSystem {
     assert(index !== -1, `Dwarf ${dwarf.name} is not in the roster`);
     this.dwarfs.splice(index, 1);
     this.whereabouts.delete(dwarf);
+    this.events.dwarfs.dismissed.emit(this.traitsOf(dwarf).main);
   }
 
   public freeWorker(main: MainTraitsID) {

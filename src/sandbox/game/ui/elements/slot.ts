@@ -21,6 +21,7 @@ export interface SlotOptions {
   label?: TextContent;
   amount?: TextContent;
   amountSize?: number;
+  amountColor?: () => RGBA | undefined;
   count?: () => number;
   size?: number;
   iconSize?: number;
@@ -85,16 +86,30 @@ export function slot(parent: UINode, options: SlotOptions) {
   if (options.tag) node.tags.add(options.tag);
   Navi.append(node, parent);
   fillButton(node, options.label ?? "", look);
-  if (options.amount !== undefined) amountLabel(node, options.amount, options.amountSize);
+  if (options.amount !== undefined) amountLabel(node, options.amount, options.amountSize, options.amountColor);
   if (options.selected) node.setFrame(selectionFrame(node));
   if (options.count) badge(node, options.count);
   if (options.tooltip !== undefined) tooltip(node, options.tooltip);
   return node;
 }
 
-function amountLabel(node: UISlot, content: TextContent, size = SLOT_AMOUNT.textSize) {
+class SlotAmount extends UIText {
+  constructor(
+    source: () => string,
+    private readonly color: (() => RGBA | undefined) | undefined,
+    props: NodeProps,
+  ) {
+    super(source, props);
+  }
+
+  public tick() {
+    if (this.color) this.style.textColor = this.color() ?? UI_THEME.paper.inkCream;
+  }
+}
+
+function amountLabel(node: UISlot, content: TextContent, size = SLOT_AMOUNT.textSize, color?: () => RGBA | undefined) {
   Navi.append(
-    new UIText(textSource(content), {
+    new SlotAmount(textSource(content), color, {
       position: { x: px(0), y: px(SLOT_AMOUNT.bottomOffset) },
       size: { width: auto(), height: auto() },
       input: "none",

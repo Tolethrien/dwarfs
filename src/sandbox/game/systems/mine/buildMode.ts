@@ -17,7 +17,7 @@ import {
   categoriesOf,
   type BuildLayer,
 } from "../../content/build";
-import { formatAmount, RESOURCES, type ResourceCost } from "../../content/resources";
+import { FlowID, formatAmount, RESOURCES, type ResourceCost } from "../../content/resources";
 import { SORT_ORDER } from "../../content/render";
 import { SURFACE } from "../../content/surface";
 import { UI_THEME } from "../../content/ui";
@@ -319,6 +319,11 @@ export default class BuildMode extends PragmaSystem {
     this.menu.hide();
   }
 
+  // telemetry: what a build paid for, for the session recording
+  private get selectedName() {
+    return this.selected === undefined ? "" : BuildElementID[this.selected];
+  }
+
   private createContext(): BuildContext {
     const mode = this;
     return {
@@ -355,6 +360,10 @@ export default class BuildMode extends PragmaSystem {
       confirmBuild: (title, price, check, build) => this.confirmBuild(title, price, check, build),
       confirmRemove: (label, warning, check, remove) => this.confirmRemove(label, warning, check, remove),
       clearSelection: () => this.pick(undefined),
+      // telemetry: what a build paid for, for the session recording
+      get selectedName() {
+        return mode.selectedName;
+      },
       extraRules: () => this.activeRules(),
     };
   }
@@ -385,7 +394,7 @@ export default class BuildMode extends PragmaSystem {
           popAt(InputManager.getMousePos(), refusal.reason, UI_THEME.colors.lacking);
           return;
         }
-        if (!this.store.pay(price)) {
+        if (!this.store.pay(price, FlowID.build, this.selectedName)) { // telemetry: flow reason
           popAt(InputManager.getMousePos(), "Not enough resources any more", UI_THEME.colors.lacking);
           return;
         }

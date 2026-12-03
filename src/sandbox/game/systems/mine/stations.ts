@@ -21,7 +21,7 @@ import { MainTraitsID } from "../../content/traits";
 import type { SpecialBeerID } from "../../content/beers";
 import { BlocksID } from "../../content/blocks";
 import { LAUNCH_ITEM_IDS, LAUNCH_ITEMS, type LaunchItemID } from "../../content/items";
-import { RESOURCES, ResourcesID } from "../../content/resources";
+import { FlowID, RESOURCES, ResourcesID } from "../../content/resources";
 import { BuildingsID, STRUCTURES } from "../../content/structures";
 import { CAMP_STORE } from "../../sceneData";
 import type { ShaftSide } from "../../world/buildingShape";
@@ -45,13 +45,12 @@ import { hasBuilding } from "../../conditions/hasBuilding";
 import ShootMode from "./shootMode";
 import PilotMode from "./pilotMode";
 
-export type OrderProblem = "noTavern" | "notConnected" | "noFreeDwarf" | "noBeer" | "stationFull";
+export type OrderProblem = "noTavern" | "notConnected" | "noFreeDwarf" | "stationFull";
 
 const ORDER_PROBLEMS: Record<OrderProblem, (main: MainTraitsID) => string> = {
   noTavern: () => "Build a tavern first",
   notConnected: () => "No working route from the tavern",
   noFreeDwarf: (main) => `No free ${MainTraitsID[main]}`,
-  noBeer: () => "Not enough beer for the wage",
   stationFull: () => "The station is full",
 };
 
@@ -101,11 +100,6 @@ export default class Stations extends PragmaSystem {
     this.menu = new StationMenuUI({
       classes: () => this.roster.recruitable(),
       freeCount: (main) => this.roster.freeCount(main),
-      wage: (main, hours) => {
-        const dwarf = this.roster.freeWorker(main);
-        return dwarf ? this.wage(dwarf, hours) : undefined;
-      },
-      lacking: (wage) => this.store.missing(wage),
       connected: (station) => this.isConnected(station),
       haul: (station) => {
         const storage = station.getComponent(Storage);
@@ -288,7 +282,7 @@ export default class Stations extends PragmaSystem {
     this.scene.spawnActor(station);
   }
 
-  // for testing: any dwarf from the tavern straight into the station's sling, no ride and no wage
+  // for testing: any dwarf from the tavern straight into the station's sling, no ride
   private sendNow(dwarf: Dwarf, hours: number, beer: SpecialBeerID | undefined, station: Station) {
     if (this.roster.stateOf(dwarf) !== "tavern") {
       toast(`${dwarf.name} isn't free in the tavern`, "error");
@@ -342,12 +336,11 @@ export default class Stations extends PragmaSystem {
     if (this.roster.assignedTo(station).length >= limit) return "stationFull";
     const dwarf = this.roster.freeWorker(main);
     if (!dwarf) return "noFreeDwarf";
-    if (!this.store.canAfford(this.wage(dwarf, hours))) return "noBeer";
     return undefined;
   }
 
-  // ask orderProblem first: the wage for the whole shift now; it rides from the tavern to the
-  // station and waits inside
+  // ask orderProblem first: it rides from the tavern to the station and waits inside; free, the
+  // dwarf lives on its daily wage
   public order(main: MainTraitsID, hours: number, beer: SpecialBeerID | undefined, station: Station) {
     const problem = this.orderProblem(main, hours, station);
     const dwarf = this.roster.freeWorker(main);
@@ -356,7 +349,6 @@ export default class Stations extends PragmaSystem {
       problem === undefined && dwarf !== undefined && home !== undefined,
       `Order of ${MainTraitsID[main]} to ${station.name} has a problem: ${problem}`,
     );
-    this.store.pay(this.wage(dwarf, hours));
     this.roster.send(dwarf, station);
     const launcher = this.launcherOf(station);
     this.transport.send(dwarf, home, {
@@ -452,12 +444,6 @@ export default class Stations extends PragmaSystem {
     return drinker.specialBeer;
   }
 
-  private wage(dwarf: Dwarf, hours: number) {
-    const drinker = dwarf.getComponent(Drinker);
-    assert(drinker !== undefined, `Dwarf ${dwarf.name} has no Drinker`);
-    return { [ResourcesID.beer]: drinker.wageFor(hours) };
-  }
-
   private clickStation() {
     if (InputManager.onActionPressed("select")) this.pressed = this.underMouse();
     if (!InputManager.onActionReleased("select")) return;
@@ -515,7 +501,7 @@ export default class Stations extends PragmaSystem {
     const launcher = this.launcherOf(station);
     const aim = launcher.takeAim();
     if (!aim) return;
-    if (!this.store.pay({ [item]: 1 })) return;
+    if (!this.store.pay({ [item]: 1 }, FlowID.itemUse, ResourcesID[item])) return; // telemetry: flow reason
     const data = LAUNCH_ITEMS[item];
     const origin = station.transform.getPosition();
     if (data.kind === "flare") {

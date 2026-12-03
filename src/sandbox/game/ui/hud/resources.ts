@@ -123,6 +123,7 @@ export default class ResourcesHud {
       iconSize: RESOURCES_HUD.iconSize,
       amount: () => formatShortAmount(this.amountOf(id)),
       amountSize: RESOURCES_HUD.amountSize,
+      amountColor: () => (this.amountOf(id) < 0 ? UI_THEME.colors.lacking : undefined),
       tooltip: () => `${RESOURCES[id].name}\n${formatAmount(id, this.amountOf(id))}`,
     });
   }

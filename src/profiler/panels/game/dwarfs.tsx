@@ -24,7 +24,7 @@ export default function GameDwarfsPanel() {
       dwarf.beer ?? "—",
       String(dwarf.speed),
       String(dwarf.power),
-      String(dwarf.bph),
+      String(dwarf.wage),
       dwarf.traits.join(", ") || "—",
       dwarf.gear.join(", ") || "—",
     ]);
@@ -50,7 +50,7 @@ export default function GameDwarfsPanel() {
             { label: "Beer" },
             { label: "Spd", align: "right" },
             { label: "Pwr", align: "right" },
-            { label: "BPH", align: "right" },
+            { label: "L/day", align: "right" },
             { label: "Traits" },
             { label: "Gear" },
           ]}

@@ -19,8 +19,10 @@ export interface MainTraitData extends TraitData {
   // in BALL.pixelsPerSpeed
   speed: number;
   power: number;
-  // beer per game hour, the wage is shift hours × bph
-  bph: number;
+  wage: number;
+  hireCost: number;
+  applicationHours: [number, number];
+  canBeForeman: boolean;
   light: LightsID;
   // shows up among the tavern's applications only once the player has this plan
   plan?: string;
@@ -33,7 +35,10 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     effects: [],
     speed: 3,
     power: 3,
-    bph: 2,
+    wage: 1,
+    hireCost: 2,
+    applicationHours: [24, 48],
+    canBeForeman: false,
     light: LightsID.helmet,
   },
   [MainTraitsID.miner]: {
@@ -42,7 +47,10 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     effects: [],
     speed: 3,
     power: 4,
-    bph: 4,
+    wage: 2.5,
+    hireCost: 6,
+    applicationHours: [48, 72],
+    canBeForeman: true,
     light: LightsID.helmetCone,
     plan: "miner",
   },
@@ -52,7 +60,10 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     effects: [splash({ radius: 1, damage: 3 })],
     speed: 3,
     power: 3,
-    bph: 5,
+    wage: 4,
+    hireCost: 10,
+    applicationHours: [48, 72],
+    canBeForeman: true,
     light: LightsID.helmet,
     plan: "pyro",
   },

@@ -61,6 +61,14 @@
 }
 
 :root[data-theme="paper"] {
+  --color-series-1: #2a78d6;
+  --color-series-2: #eb6834;
+  --color-series-3: #1baf7a;
+  --color-series-4: #eda100;
+  --color-series-5: #e87ba4;
+  --color-series-6: #008300;
+  --color-series-7: #6250d6;
+  --color-series-8: #e34948;
   --color-window: #e6ddcc;
   --color-titlebar: #f5efe2;
   --color-panel: #f5efe2;
@@ -137,6 +145,16 @@
   --grid-column: 45px;
   --grid-row: 30px;
   --grid-gap: 8px;
+  /* chart series, fixed order; validated with the dataviz skill against the dark panels. Outside
+     @theme: Tailwind drops theme variables no class uses, and these are read only through var() */
+  --color-series-1: #3987e5;
+  --color-series-2: #d95926;
+  --color-series-3: #199e70;
+  --color-series-4: #c98500;
+  --color-series-5: #d55181;
+  --color-series-6: #0ca30c;
+  --color-series-7: #9085e9;
+  --color-series-8: #e66767;
 }
 
 /* global so every overflow container (tabs, fill blocks, console) matches without extra classes */

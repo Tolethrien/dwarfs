@@ -3,7 +3,7 @@ import InputManager from "@engine/inputManager";
 import Time from "@engine/time";
 import { Camera } from "@engine/camera/camera";
 import { STRUCTURES } from "../../game/content/structures";
-import { RESOURCE_IDS, RESOURCES } from "../../game/content/resources";
+import { FlowID, RESOURCE_IDS, RESOURCES } from "../../game/content/resources";
 import Terrain from "../../game/systems/world/terrain";
 import Rails from "../../game/systems/mine/rails";
 import Buildings from "../../game/systems/mine/buildings";
@@ -52,9 +52,9 @@ export default class ToolsDebug extends PragmaSystem {
       action("res", "add", "Add", [
         { key: "resource", control: RESOURCE.control, value: RESOURCE.names[0] },
         { key: "amount", control: control.number(10), value: 100 },
-      ], (args) => this.buildings.store.add(RESOURCE.id(args.resource), Number(args.amount))),
+      ], (args) => this.buildings.store.add(RESOURCE.id(args.resource), Number(args.amount), FlowID.debug)),
       action("res", "addAll", "Add to every resource", [{ key: "amount", control: control.number(10), value: 100 }], (args) => {
-        for (const id of RESOURCE_IDS) this.buildings.store.add(id, Number(args.amount));
+        for (const id of RESOURCE_IDS) this.buildings.store.add(id, Number(args.amount), FlowID.debug);
       }),
     ]);
     page("tools", "time", "Time", "The game clock: pause it, speed it up, or jump ahead.", () => [

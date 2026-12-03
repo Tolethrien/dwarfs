@@ -5,6 +5,7 @@ import { resetLogSession, watchGameWindow } from "../IPC/log";
 import { resetWatchSession } from "../IPC/watch";
 import { resetCommandSession } from "../IPC/command";
 import { resetTweakSession } from "../IPC/tweak";
+import { abortRecording } from "../IPC/record";
 import { loadRenderer } from "./loader";
 import { sendToProfiler } from "./profiler";
 
@@ -57,9 +58,12 @@ function onDevServer() {
   // });
   gameWindow.webContents.on("did-start-loading", () => {
     sendToProfiler("debug:gameReloaded");
+    abortRecording("game reloaded");
     resetLogSession();
     resetWatchSession();
     resetCommandSession();
     resetTweakSession();
   });
+  gameWindow.webContents.on("render-process-gone", () => abortRecording("game process gone"));
+  gameWindow.on("closed", () => abortRecording("game closed"));
 }

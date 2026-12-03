@@ -8,6 +8,7 @@ import { registerLogIPC } from "./log";
 import { registerWatchIPC } from "./watch";
 import { registerCommandIPC } from "./command";
 import { registerTweakIPC } from "./tweak";
+import { registerRecordIPC } from "./record";
 
 const DEBUG_CHANNELS = [
   "debug:performance",
@@ -24,6 +25,7 @@ export function registerDebugIPC() {
   registerWatchIPC();
   registerCommandIPC();
   registerTweakIPC();
+  registerRecordIPC();
   ipcMain.on("profiler:setTitleBarColors", (_, colors) =>
     setProfilerTitleBarColors(colors),
   );

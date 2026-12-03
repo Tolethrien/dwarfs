@@ -56,6 +56,12 @@ export default class Inbox extends PragmaSystem {
     this.connect(events.tavern.arrived, (arrived) =>
       this.push({ kind: "info", title: `New recruits in the tavern (${arrived.length})` }),
     );
+    this.connect(events.dwarfs.wagesPaid, (paid) =>
+      this.push({
+        kind: "info",
+        title: `Daily wages: ${formatAmount(ResourcesID.beer, paid.beer)} beer for ${paid.dwarfs} dwarfs`,
+      }),
+    );
     this.connect(events.headquarters.upgraded, (level) =>
       this.push({ kind: "important", title: `Headquarters raised to level ${level}` }),
     );

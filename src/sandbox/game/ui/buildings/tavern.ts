@@ -25,9 +25,10 @@ export interface TavernActions {
   limit: number;
   perDay: number;
   arrivalHour: number;
-  hireCost: ResourceCost;
+  hireCost: (dwarf: Dwarf) => ResourceCost;
   lacking: (cost: ResourceCost) => [ResourcesID, number][];
-  beerPerHour: (dwarf: Dwarf) => number;
+  dailyWage: (dwarf: Dwarf) => number;
+  expiresIn: (dwarf: Dwarf) => number | undefined;
   hire: (dwarf: Dwarf) => void;
   dismiss: (dwarf: Dwarf) => void;
   crew: () => readonly Dwarf[];
@@ -57,9 +58,9 @@ const TAVERN_UI = {
   height: 576,
   listHeight: 360,
   // both lists end at the same edge, the window's width without its padding, frame and scrollbar:
-  // columns add up to 550 and 538 (the gaps and the row padding make up the rest)
-  applications: { look: 32, name: 148, type: 90, bph: 50, offer: 208 },
-  crew: { look: 32, name: 122, type: 60, rank: 60, state: 142, shift: 60, bph: 40 },
+  // columns add up to 522 and 516 (the gaps and the row padding make up the rest)
+  applications: { look: 32, name: 120, type: 60, wage: 44, expires: 50, offer: 216 },
+  crew: { look: 32, name: 122, type: 60, rank: 60, state: 136, shift: 60, wage: 46 },
 };
 
 export default class TavernUI {
@@ -146,7 +147,8 @@ export default class TavernUI {
         { title: "", width: columns.look },
         { title: "Name", width: columns.name },
         { title: "Class", width: columns.type },
-        { title: "BPH", width: columns.bph, align: "end" },
+        { title: "L/day", width: columns.wage, align: "end" },
+        { title: "Leaves", width: columns.expires, align: "end" },
         { title: "", width: columns.offer, align: "end" },
       ],
       { height: TAVERN_UI.listHeight, paper: true },
@@ -172,14 +174,18 @@ export default class TavernUI {
         { build: (cell) => portrait(cell, layersOf(dwarf)) },
         dwarf.name,
         MainTraitsID[traitsOf(dwarf).main],
-        `${this.actions.beerPerHour(dwarf)}`,
+        `${roundOne(this.actions.dailyWage(dwarf))}`,
+        () => {
+          const hours = this.actions.expiresIn(dwarf);
+          return hours === undefined ? "—" : `${Math.ceil(hours)} h`;
+        },
         { build: (cell) => this.addOffer(cell, dwarf) },
       ]);
   }
 
   private addOffer(cell: UINode, dwarf: Dwarf) {
     const offer = row(cell, { fit: true });
-    const price = this.actions.hireCost;
+    const price = this.actions.hireCost(dwarf);
     cost(offer, costEntries(price, this.actions.lacking(price)), true);
     button(offer, "Hire", () => this.actions.hire(dwarf), { tag: "tavern:hire", sprite: "red" });
     button(offer, "Dismiss", () => this.actions.dismiss(dwarf), { sprite: "dark" });
@@ -197,7 +203,7 @@ export default class TavernUI {
         { title: "Rank", width: columns.rank },
         { title: "Where", width: columns.state },
         { title: "Shift", width: columns.shift },
-        { title: "BPH", width: columns.bph, align: "end" },
+        { title: "L/day", width: columns.wage, align: "end" },
       ],
       { height: TAVERN_UI.listHeight, offset: this.crewScroll, paper: true },
     );
@@ -222,7 +228,7 @@ export default class TavernUI {
             const end = this.actions.shiftEnd(dwarf);
             return end === undefined ? "—" : hourText(end);
           },
-          () => `${this.actions.beerPerHour(dwarf)}`,
+          () => `${roundOne(this.actions.dailyWage(dwarf))}`,
         ],
         {
           click: () => {
@@ -248,6 +254,10 @@ export default class TavernUI {
     Navi.clear(list.body);
     return list;
   }
+}
+
+function roundOne(value: number) {
+  return Math.round(value * 10) / 10;
 }
 
 function hourText(hour: number) {

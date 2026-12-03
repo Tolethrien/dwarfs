@@ -64,6 +64,8 @@ export interface BuildContext {
   confirmBuild(title: string, cost: ResourceCost, check: () => Refusal | undefined, build: () => void): void;
   confirmRemove(label: string, warning: string | undefined, check: () => string | undefined, remove: () => void): void;
   clearSelection(): void;
+  // telemetry: what a build paid for, for the session recording
+  readonly selectedName: string;
   extraRules(): readonly BuildRule[];
 }
 

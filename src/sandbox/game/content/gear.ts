@@ -34,10 +34,9 @@ export interface BaseGearData {
   levels: Effect[][];
 }
 
-function stats(power: number, bph: number, speed: number) {
+function stats(power: number, speed: number) {
   const effects: Effect[] = [];
   if (power !== 0) effects.push(add("power", power));
-  if (bph !== 0) effects.push(add("bph", bph));
   if (speed !== 0) effects.push(add("speed", speed));
   return effects;
 }
@@ -47,22 +46,22 @@ export const BASE_GEAR: Record<BaseGearID, BaseGearData> = {
     name: "Deep Gear",
     description:
       "Found by the remains of a proto-dwarf deep in the mine, studied by AGH's finest and copied. It puts force behind every blow, enough to break through the hardest fossils.",
-    levels: [stats(5, 0, -2)],
+    levels: [stats(5, -2)],
   },
   [BaseGearID.universal]: {
     name: "Universal Gear",
     description: "The standard issue of every dwarf in the mine. Cheap and low quality, it gives the bare minimum.",
-    levels: [stats(0.5, -0.25, 0.5), stats(1, -0.5, 1)],
+    levels: [stats(0.5, 0.5), stats(1, 1)],
   },
   [BaseGearID.scout]: {
     name: "Scout Gear",
     description: "Gives dwarfs the best footing in the hostile tunnels and caves of the mine.",
-    levels: [stats(-1, 0.1, 1), stats(-2, 0.2, 2), stats(-2, 0.3, 3)],
+    levels: [stats(-1, 1), stats(-2, 2), stats(-2, 3)],
   },
   [BaseGearID.mining]: {
     name: "Mining Gear",
     description: "Tough, heavy kit for the hardest jobs. More strength at the cost of speed.",
-    levels: [stats(1, -0.1, -1), stats(2, -0.3, -2), stats(4, -0.3, -2)],
+    levels: [stats(1, -1), stats(2, -2), stats(4, -2)],
   },
 };
 

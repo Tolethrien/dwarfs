@@ -6,12 +6,8 @@ import Effects from "./effects";
 export default class Drinker extends PragmaComponent {
   public specialBeer: SpecialBeerID | undefined;
 
-  public get beerPerHour() {
-    return this.effects().bph;
-  }
-
-  public wageFor(hours: number) {
-    return hours * this.beerPerHour;
+  public get dailyWage() {
+    return this.effects().wage;
   }
 
   public pour(specialBeer: SpecialBeerID) {

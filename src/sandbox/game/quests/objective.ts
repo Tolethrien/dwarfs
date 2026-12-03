@@ -2,7 +2,7 @@ import type PragmaScene from "@pragma/scene";
 import type { Signal } from "@axiom/events";
 import type Condition from "../conditions/condition";
 import { BlocksID } from "../content/blocks";
-import { formatAmount, RESOURCES, type ResourcesID } from "../content/resources";
+import { FlowID, formatAmount, RESOURCES, type ResourcesID } from "../content/resources";
 import { CAMP_STORE } from "../sceneData";
 import Conditions from "../systems/core/conditions";
 import GameEvents from "../systems/core/gameEvents";
@@ -65,7 +65,7 @@ export function deliverObjective(resource: ResourcesID, amount: number, label?: 
             text: `${formatAmount(resource, have)} / ${formatAmount(resource, amount)}`,
           };
         },
-        consume: () => store.pay({ [resource]: amount }),
+        consume: () => store.pay({ [resource]: amount }, FlowID.questDelivery), // telemetry: flow reason
         dispose: () => events.resources.changed.disconnect(listener),
       };
     },

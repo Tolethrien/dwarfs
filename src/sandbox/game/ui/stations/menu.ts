@@ -11,7 +11,7 @@ import Traits from "../../components/dwarfs/traits";
 import { MAIN_TRAITS, MainTraitsID } from "../../content/traits";
 import { SPECIAL_BEERS, type SpecialBeerID } from "../../content/beers";
 import type { LaunchItemID } from "../../content/items";
-import { RESOURCES, type ResourceCost, type ResourcesID } from "../../content/resources";
+import { RESOURCES } from "../../content/resources";
 import { UI_THEME } from "../../content/ui";
 import { CALENDAR } from "../../systems/core/calendar";
 import type { DwarfState } from "../../systems/dwarfs/roster";
@@ -22,7 +22,6 @@ import { button, type UIButton } from "../elements/button";
 import { header } from "../elements/header";
 import { stepper } from "../elements/stepper";
 import { gridCells } from "../elements/grid";
-import { cost, costEntries } from "../elements/cost";
 import { table, type UITable } from "../elements/table";
 import { portrait } from "../elements/portrait";
 import { dropdown, type DropdownItem } from "../elements/dropdown";
@@ -32,8 +31,6 @@ import { input } from "../elements/input";
 export interface StationMenuActions {
   classes: () => MainTraitsID[];
   freeCount: (main: MainTraitsID) => number;
-  wage: (main: MainTraitsID, hours: number) => ResourceCost | undefined;
-  lacking: (cost: ResourceCost) => [ResourcesID, number][];
   connected: (station: Station) => boolean;
   haul: (station: Station) => string;
   order: (main: MainTraitsID, hours: number, beer: SpecialBeerID | undefined, station: Station) => void;
@@ -89,7 +86,6 @@ export default class StationMenuUI {
   private beer: SpecialBeerID | undefined = undefined;
   private settingsOpen = false;
   declare private classes: UINode;
-  declare private wage: UINode;
   declare private shootButton: UIButton;
   declare private orderButton: UIButton;
   declare private unconnected: UINode;
@@ -97,7 +93,6 @@ export default class StationMenuUI {
   declare private itemsSection: UINode;
   declare private itemsGrid: UINode;
   private shownItems: LaunchItemID[] = [];
-  private shownWage = "";
   private shownOrdered: Dwarf[] = [];
   // the debug pick: the dropdown reads this list on every opening, refilled in place
   private readonly tavernItems: DropdownItem<Dwarf | undefined>[] = [];
@@ -114,7 +109,6 @@ export default class StationMenuUI {
       const connected = this.actions.connected(station);
       this.orderButton.input = connected ? "absorb" : "disabled";
       this.unconnected.setActive(!connected);
-      this.showWage(station);
       this.showOrdered(station);
       this.showTavern();
     }
@@ -169,12 +163,7 @@ export default class StationMenuUI {
       text(beer, "Beer", { color: paper.ink });
       dropdown(beer, BEERS, this.beer, (id) => (this.beer = id), { paper: true });
     }
-    const actions = row(order, { align: "between" });
-    this.wage = row(actions, { fit: true });
-    this.wage.tags.add("station:wage");
-    this.shownWage = "";
-    this.showWage(station);
-    const buttons = row(actions, { fit: true });
+    const buttons = row(order, { fit: true });
     this.orderButton = button(
       buttons,
       "Order",
@@ -318,17 +307,6 @@ export default class StationMenuUI {
 
   private selectedBeer() {
     return this.actions.hasBrewery() ? this.beer : undefined;
-  }
-
-  private showWage(station: Station) {
-    const wage = this.actions.wage(this.main, this.shiftHours(station));
-    const lacking = wage ? this.actions.lacking(wage) : [];
-    const shown = JSON.stringify([wage, lacking]);
-    if (shown === this.shownWage) return;
-    this.shownWage = shown;
-    Navi.clear(this.wage);
-    if (wage) cost(this.wage, costEntries(wage, lacking), true);
-    else text(this.wage, "Nobody free", { color: UI_THEME.paper.inkMuted });
   }
 
   private showOrdered(station: Station) {

@@ -48,7 +48,7 @@ const CREW_UI = {
     { title: "Shift", width: 52, align: "end" },
     { title: "DMG", width: 52, align: "end" },
     { title: "SPD", width: 48, align: "end" },
-    { title: "BPH", width: 54, align: "end" },
+    { title: "L/day", width: 54, align: "end" },
     { title: "Morale", width: 84, align: "center" },
     { title: "Traits", width: 134 },
     { title: "Gear / Beer", width: 116 },
@@ -66,7 +66,7 @@ const CREW_UI = {
 const BASE_GEAR_IDS = Object.keys(BASE_GEAR).map(Number) as BaseGearID[];
 
 type CrewTab = "all" | "working" | "tavern" | "tired" | "assign";
-type SortKey = "name" | "damage" | "speed" | "bph" | "morale" | "state";
+type SortKey = "name" | "damage" | "speed" | "wage" | "morale" | "state";
 
 const TABS: TabItem<CrewTab>[] = [
   { id: "all", title: "All" },
@@ -80,7 +80,7 @@ const SORT_ITEMS: { id: SortKey; title: string }[] = [
   { id: "name", title: "Sort: Name" },
   { id: "damage", title: "Sort: DMG" },
   { id: "speed", title: "Sort: SPD" },
-  { id: "bph", title: "Sort: BPH" },
+  { id: "wage", title: "Sort: Wage" },
   { id: "morale", title: "Sort: Morale" },
   { id: "state", title: "Sort: State" },
 ];
@@ -275,7 +275,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       if (sortBy === "name") return first.name.localeCompare(second.name) * direction;
       if (sortBy === "damage") return (effectsOf(first).power - effectsOf(second).power) * direction;
       if (sortBy === "speed") return (effectsOf(first).speed - effectsOf(second).speed) * direction;
-      if (sortBy === "bph") return (effectsOf(first).bph - effectsOf(second).bph) * direction;
+      if (sortBy === "wage") return (effectsOf(first).wage - effectsOf(second).wage) * direction;
       if (sortBy === "morale") return (moraleOf(first).value - moraleOf(second).value) * direction;
       return (STATE_ORDER[roster.stateOf(first)] - STATE_ORDER[roster.stateOf(second)]) * direction;
     });
@@ -316,7 +316,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       () => formatHour(shiftOf(dwarf).endsAt),
       () => roundOne(effects.power),
       () => roundOne(effects.speed),
-      () => `${roundOne(effects.bph)} L`,
+      () => `${roundOne(effects.wage)} L`,
       {
         build: (cell) => {
           if (!roster.moraleOn) {
@@ -359,15 +359,15 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
     const counts = roster.counts();
     const total = roster.dwarfs.length;
     const active = total - counts.tavern;
-    let activeBph = 0;
+    let wages = 0;
     let totalDamage = 0;
     for (const dwarf of roster.dwarfs) {
       const effects = effectsOf(dwarf);
       totalDamage += effects.power;
-      if (roster.stateOf(dwarf) === "working") activeBph += effects.bph;
+      wages += effects.wage;
     }
     const averageDamage = total > 0 ? roundOne(totalDamage / total) : "0";
-    return `Crew: ${total} · Active: ${active} · Tavern: ${counts.tavern} · Working BPH: ${roundOne(activeBph)} L/h · Avg DMG: ${averageDamage}`;
+    return `Crew: ${total} · Active: ${active} · Tavern: ${counts.tavern} · Daily wages: ${roundOne(wages)} L · Avg DMG: ${averageDamage}`;
   }
 
   function gearEffectsText(gear: BaseGearID | undefined) {

@@ -1,11 +1,13 @@
 import PragmaComponent from "@pragma/component";
 import { assert } from "@axiom/utils";
-import { formatAmount, RESOURCES, ResourcesID } from "../../content/resources";
-import { RECIPE_IDS, RECIPES, recipeCost, type RecipeID } from "../../content/smelter";
+import type { Signal } from "@axiom/events";
+import { FlowID, formatAmount, RESOURCES, ResourcesID } from "../../content/resources";
+import { RECIPE_IDS, RECIPES, recipeCost, RecipeID } from "../../content/smelter";
 import { BuildingsID } from "../../content/structures";
 import { rollResources } from "../../drops/resources";
 import Calendar from "../../systems/core/calendar";
 import Transport from "../../systems/mine/transport";
+import GameEvents from "../../systems/core/gameEvents";
 import { CAMP_STORE } from "../../sceneData";
 import { Stock } from "../common/storage";
 import SmelterUI from "../../ui/buildings/smelter";
@@ -13,6 +15,22 @@ import { toast } from "../../ui/elements/toast";
 
 // coalPerHour: kg of coal the furnace burns per game hour of work
 export const SMELTER = { coalPerHour: 6 };
+
+// telemetry: for the session recording
+export type SmelterState = "disconnected" | "idle" | "waitingInput" | "waitingFuel" | "working";
+export interface SmelterOrdered {
+  recipe: RecipeID;
+  batches: number;
+}
+export interface SmelterCancelled {
+  recipe: RecipeID;
+  batches: number;
+  done: number;
+}
+export interface SmelterSignals {
+  ordered: Signal<SmelterOrdered>;
+  cancelled: Signal<SmelterCancelled>;
+}
 
 export interface SmelterOrder {
   recipe: RecipeID;
@@ -34,11 +52,13 @@ export default class Smelter extends PragmaComponent {
   declare private transport: Transport;
   declare private calendar: Calendar;
   declare private window: SmelterUI;
+  declare private events: GameEvents; // telemetry: order signal
 
   awake(): void {
     this.store = this.scene.sharedData.require(CAMP_STORE);
     this.transport = this.scene.getSystem(Transport);
     this.calendar = this.scene.getSystem(Calendar);
+    this.events = this.scene.getSystem(GameEvents); // telemetry: order signal
     this.lastTime = this.calendar.time;
     this.onActorEvent("open", () => this.open());
     this.window = new SmelterUI({
@@ -62,7 +82,7 @@ export default class Smelter extends PragmaComponent {
   }
 
   destroy(): void {
-    this.input.moveAllTo(this.store);
+    this.input.moveAllTo(this.store, FlowID.smelterRefund); // telemetry: flow reason
     this.window.close();
   }
 
@@ -94,7 +114,7 @@ export default class Smelter extends PragmaComponent {
       order.progress += worked / recipe.hours;
       if (order.progress < 1 - 1e-6) continue;
       this.input.pay(recipeCost(order.recipe));
-      this.store.addAll(rollResources(recipe.output));
+      this.store.addAll(rollResources(recipe.output), FlowID.smelterOutput, RecipeID[order.recipe]); // telemetry: flow reason
       order.done++;
       order.progress = 0;
       if (order.done === order.batches) this.queue.shift();
@@ -103,9 +123,19 @@ export default class Smelter extends PragmaComponent {
 
   private hasFuel() {
     if (this.fuel > 0) return true;
-    if (!this.store.pay({ [ResourcesID.coal]: 1 })) return false;
+    if (!this.store.pay({ [ResourcesID.coal]: 1 }, FlowID.smelterFuel)) return false; // telemetry: flow reason
     this.fuel = 1;
     return true;
+  }
+
+  // telemetry: what the furnace is doing, for the session recording
+  public get state(): SmelterState {
+    if (!this.isConnected) return "disconnected";
+    const order = this.queue[0];
+    if (order === undefined) return "idle";
+    if (this.input.isEmpty && !this.store.canAfford(recipeCost(order.recipe))) return "waitingInput";
+    if (SMELTER.coalPerHour > 0 && this.fuel <= 0 && !this.store.canAfford({ [ResourcesID.coal]: 1 })) return "waitingFuel";
+    return "working";
   }
 
   private get status() {
@@ -124,7 +154,7 @@ export default class Smelter extends PragmaComponent {
 
   private load(order: SmelterOrder) {
     const cost = recipeCost(order.recipe);
-    if (!this.store.pay(cost)) return false;
+    if (!this.store.pay(cost, FlowID.smelterLoad, RecipeID[order.recipe])) return false; // telemetry: flow reason
     this.input.addAll(cost);
     return true;
   }
@@ -135,12 +165,14 @@ export default class Smelter extends PragmaComponent {
       return;
     }
     this.queue.push({ recipe: recipe, batches: batches, done: 0, progress: 0 });
+    this.events.smelter.ordered.emit({ recipe: recipe, batches: batches }); // telemetry: order signal
   }
 
   private cancel(order: SmelterOrder) {
     const index = this.queue.indexOf(order);
     assert(index !== -1, "Cancelling an order not in the smelter's queue");
-    if (index === 0) this.input.moveAllTo(this.store);
+    if (index === 0) this.input.moveAllTo(this.store, FlowID.smelterRefund); // telemetry: flow reason
     this.queue.splice(index, 1);
+    this.events.smelter.cancelled.emit({ recipe: order.recipe, batches: order.batches, done: order.done }); // telemetry: order signal
   }
 }

@@ -1,7 +1,7 @@
 import PragmaComponent from "@pragma/component";
 import type { Signal } from "@axiom/events";
 import { debug } from "@debug";
-import { formatAmount, RESOURCES, ResourcesID, type ResourceCost } from "../../content/resources";
+import { formatAmount, RESOURCES, ResourcesID, type FlowID, type ResourceCost } from "../../content/resources";
 import { CAMP_STORE } from "../../sceneData";
 import GameEvents from "../../systems/core/gameEvents";
 
@@ -10,7 +10,7 @@ import GameEvents from "../../systems/core/gameEvents";
 export const STORAGE = {
   precision: 10,
   start: {
-    [ResourcesID.beer]: 700,
+    [ResourcesID.beer]: 35,
     [ResourcesID.stone]: 170,
     [ResourcesID.wood]: 50,
   } as ResourceCost,
@@ -20,6 +20,9 @@ export interface ResourceChange {
   id: ResourcesID;
   amount: number;
   delta: number;
+  // telemetry: why it changed and what of, for the session recording's flows
+  reason?: FlowID;
+  what?: string;
 }
 
 export interface ResourcesSignals {
@@ -38,12 +41,13 @@ export class Stock {
     return this.amounts.get(id) ?? 0;
   }
 
-  public add(id: ResourcesID, amount: number) {
-    this.change(id, amount);
+  // telemetry: reason and what in add, addAll, pay, charge, moveAllTo and change only feed the session recording
+  public add(id: ResourcesID, amount: number, reason?: FlowID, what?: string) {
+    this.change(id, amount, reason, what);
   }
 
-  public addAll(load: ResourceCost) {
-    for (const [id, amount] of entriesOf(load)) this.change(id, amount);
+  public addAll(load: ResourceCost, reason?: FlowID, what?: string) {
+    for (const [id, amount] of entriesOf(load)) this.change(id, amount, reason, what);
   }
 
   public canAfford(cost: ResourceCost) {
@@ -59,10 +63,15 @@ export class Stock {
     return lacking;
   }
 
-  public pay(cost: ResourceCost) {
+  public pay(cost: ResourceCost, reason?: FlowID, what?: string) {
     if (!this.canAfford(cost)) return false;
-    for (const [id, amount] of entriesOf(cost)) this.change(id, -amount);
+    for (const [id, amount] of entriesOf(cost)) this.change(id, -amount, reason, what);
     return true;
+  }
+
+  // may go below zero, unlike pay: only the daily wages, nothing is bought on credit
+  public charge(cost: ResourceCost, reason?: FlowID, what?: string) {
+    for (const [id, amount] of entriesOf(cost)) this.change(id, -amount, reason, what, true);
   }
 
   public get isEmpty() {
@@ -74,10 +83,10 @@ export class Stock {
     return Object.fromEntries([...this.amounts].filter(([, amount]) => amount > 0));
   }
 
-  public moveAllTo(other: Stock) {
+  public moveAllTo(other: Stock, reason?: FlowID) {
     const load = this.contents;
-    for (const [id, amount] of entriesOf(load)) this.change(id, -amount);
-    other.addAll(load);
+    for (const [id, amount] of entriesOf(load)) this.change(id, -amount, reason);
+    other.addAll(load, reason);
   }
 
   public get text() {
@@ -86,15 +95,15 @@ export class Stock {
     return entries.map(([id, amount]) => `${formatAmount(id, amount)} ${RESOURCES[id].name}`).join(", ");
   }
 
-  private change(id: ResourcesID, delta: number) {
+  private change(id: ResourcesID, delta: number, reason?: FlowID, what?: string, belowZero = false) {
     if (delta === 0) return;
     const amount = rounded(this.get(id) + delta);
-    if (amount < 0) {
+    if (amount < 0 && !belowZero) {
       debug.log.error(`${RESOURCES[id].name} would go below zero: ${formatAmount(id, amount)}`);
       return;
     }
     this.amounts.set(id, amount);
-    this.onChange?.({ id: id, amount: amount, delta: delta });
+    this.onChange?.({ id: id, amount: amount, delta: delta, reason: reason, what: what });
   }
 }
 

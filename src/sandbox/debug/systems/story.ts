@@ -10,6 +10,7 @@ import Calendar from "../../game/systems/core/calendar";
 import Buildings from "../../game/systems/mine/buildings";
 import { HEADQUARTERS } from "../../game/components/buildings/headquarters";
 import { BuildingsID } from "../../game/content/structures";
+import { FlowID } from "../../game/content/resources";
 import { toast } from "../../game/ui/elements/toast";
 import { action, choice, control, page } from "../pages";
 
@@ -74,7 +75,7 @@ export default class StoryDebug extends PragmaSystem {
     this.story.skipEvent(StoryEventID.intro);
     if (stage === "ready for HQ 2") {
       const cost = HEADQUARTERS.levels[1]?.cost;
-      if (cost) for (const [id, missing] of this.buildings.store.missing(cost)) this.buildings.store.add(id, missing);
+      if (cost) for (const [id, missing] of this.buildings.store.missing(cost)) this.buildings.store.add(id, missing, FlowID.debug);
       toast("Jumped to HQ 2 ready", "info");
       return;
     }

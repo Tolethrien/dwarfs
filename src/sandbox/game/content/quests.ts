@@ -70,7 +70,7 @@ export const QUESTS: readonly QuestDef[] = [
       conditionObjective("Upgrade Headquarters to level 2", hqLevel(2)),
     ],
     rewards: {
-      resources: { [ResourcesID.beer]: 200 },
+      resources: { [ResourcesID.beer]: 20 },
       notes: ["Unlocks Phase 2 — Deep Mine"],
     },
     confirm: {

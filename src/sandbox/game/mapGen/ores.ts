@@ -52,7 +52,7 @@ export const ORES = {
   // coal and iron pockets spread evenly across the whole camp grotto via Poisson disk sampling
   starter: {
     spacing: 21,
-    margin: { top: 12, edge: 14, shaft: 8 },
+    margin: { top: 12, edge: 14, shaft: 5 },
     radius: { x: { min: 4.5, max: 9 }, y: { min: 2.5, max: 5 } },
     jag: 0.45,
     frequency: 0.25,
@@ -106,7 +106,7 @@ function placeStarterSeams(world: World, noise: Noise, random: SeededRandom) {
     const gy = Math.floor(point.y);
     if (!isInCampMine(world, gx, gy)) continue;
     if (gx >= columns.from - margin.shaft && gx <= columns.to + margin.shaft) continue;
-    const block = placed % 3 === 0 ? ORES.iron.block : ORES.coal.block;
+    const block = placed % 3 === 0 ? ORES.coal.block : ORES.iron.block;
     const radiusX = random.float(starter.radius.x.min, starter.radius.x.max);
     const radiusY = random.float(starter.radius.y.min, starter.radius.y.max);
     const angle = random.float(0, Math.PI);

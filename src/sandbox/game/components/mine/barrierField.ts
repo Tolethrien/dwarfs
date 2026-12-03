@@ -311,6 +311,7 @@ export default class BarrierField extends PragmaComponent {
       this.physics.registerBody({
         id: id,
         rect: rect,
+        kind: "Magic barrier", // telemetry: body kind
         bounceSpread: BARRIER.bounce.spread,
         shouldBlock: (ball) => this.phase === "active" && this.captured.has(ball),
         onHit: (_ball, hit) => {

@@ -14,6 +14,7 @@ import Tavern from "../../components/buildings/tavern";
 import { BACKGROUNDS, BackgroundsID } from "../backgrounds";
 import { BlocksID } from "../blocks";
 import { BUILD_ELEMENTS, BuildCategoryID, BuildElementID } from "../build";
+import { FlowID } from "../resources";
 import { DWARF_LOOK } from "../dwarfs";
 import { BUILDINGS, BuildingsID, STRUCTURES } from "../structures";
 import { SURFACE } from "../surface";
@@ -178,7 +179,6 @@ const INTRO = {
     closeTavern: "Close the tavern",
     clickStation: "Click the station",
     shift: "Set shift length to 4h",
-    wage: "Watch how beer cost grows with shift hours!",
     orderIntern: "Order your intern to the station",
   },
   popups: {
@@ -230,7 +230,7 @@ const INTRO = {
       title: "Mining Station",
       lines: [
         "Unlike a temporary wall launcher, a full station holds up to 3 dwarfs at once.",
-        "You can set custom shift lengths (2–8 hours) — longer shifts cost more beer, and you can fire deep into the mine in any direction!",
+        "You can set custom shift lengths (2–8 hours) — sending dwarfs is free, they live on a daily wage paid every morning at 8:00 — and you can fire deep into the mine in any direction!",
       ],
     } as StoryPopup,
   },
@@ -1016,10 +1016,7 @@ class Intro {
         },
         {
           when: () => this.stations.selectedHours < INTRO.shiftHours,
-          guides: [
-            { tag: "station:shiftPlus", message: lines.shift },
-            { tag: "station:wage", message: lines.wage, pulse: false },
-          ],
+          guides: [{ tag: "station:shiftPlus", message: lines.shift }],
           worldSpotlight: stationBox,
         },
         {
@@ -1125,10 +1122,10 @@ class Intro {
       const place = this.tavernPlace ?? this.defaultTavernPlace();
       this.digCaveFor(place);
       if (!this.launcherBuilt) {
-        this.buildings.store.pay(BUILD_ELEMENTS[BuildElementID.shaftLauncher].cost);
+        this.buildings.store.pay(BUILD_ELEMENTS[BuildElementID.shaftLauncher].cost, FlowID.intro); // telemetry: flow reason
         this.launcherBuilt = true;
       }
-      this.buildings.store.pay(BUILD_ELEMENTS[BuildElementID.tavern].cost);
+      this.buildings.store.pay(BUILD_ELEMENTS[BuildElementID.tavern].cost, FlowID.intro); // telemetry: flow reason
       this.buildings.build(BuildingsID.tavern, place);
     }
 
@@ -1361,7 +1358,7 @@ class Intro {
       lines: [
         `Right now you have applications from ${intern.name}s.`,
         intern.description,
-        `Speed ${intern.speed} · Power ${intern.power} · Drinks ${intern.bph} beer an hour`,
+        `Speed ${intern.speed} · Power ${intern.power} · Hiring ${intern.hireCost} beer · Wage ${intern.wage} beer a day`,
       ],
     };
   }

@@ -34,6 +34,11 @@ export default class PlayerStats extends PragmaSystem {
     return this.plans.has(plan);
   }
 
+  // telemetry: the plans go to the session recording's header
+  public get planList(): readonly string[] {
+    return [...this.plans];
+  }
+
   public get minedList(): ReadonlyMap<BlocksID, number> {
     return this.mined;
   }

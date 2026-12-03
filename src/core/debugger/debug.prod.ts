@@ -8,6 +8,7 @@ import { prodTweak } from "./modules/tweak/tweak";
 import { prodCamera } from "./modules/camera/camera";
 import { prodCoroutines } from "./modules/coroutines/coroutines";
 import { prodGame } from "./modules/game/game";
+import { prodRecord } from "./modules/record/record";
 export const debug: IDebug = {
   performance: prodPerformance,
   aurora: prodAurora,
@@ -18,4 +19,5 @@ export const debug: IDebug = {
   camera: prodCamera,
   coroutines: prodCoroutines,
   game: prodGame,
+  record: prodRecord,
 };

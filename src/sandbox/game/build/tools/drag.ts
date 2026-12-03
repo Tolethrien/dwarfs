@@ -1,7 +1,7 @@
 import { Draw } from "@aurora/urp/draw/draw";
 import InputManager from "@engine/inputManager";
 import { SORT_ORDER } from "../../content/render";
-import { formatAmount, RESOURCES, type ResourceCost, type ResourcesID } from "../../content/resources";
+import { FlowID, formatAmount, RESOURCES, type ResourceCost, type ResourcesID } from "../../content/resources";
 import { checkRules, type BuildContext, type BuildRule, type BuildTool, type Placement, type Refusal } from "../build";
 import { BUILD_LOOK } from "../look";
 
@@ -66,7 +66,7 @@ export function drag<T extends Placement>(config: DragConfig<T>): BuildTool {
         }
         const cost = totalCost(placement);
         if (ctx.hasMissing(cost)) return;
-        ctx.store.pay(cost);
+        ctx.store.pay(cost, FlowID.build, ctx.selectedName); // telemetry: flow reason
         config.build(placement, ctx);
         return;
       }

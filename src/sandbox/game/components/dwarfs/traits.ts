@@ -18,16 +18,25 @@ interface TraitsProps {
 
 export default class Traits extends PragmaComponent {
   public readonly main: MainTraitsID;
-  public readonly foreman: boolean;
+  private isForeman: boolean;
   private readonly owned: Set<TraitsID>;
   private readonly hoursLeft = new Map<TraitsID, number>();
   private readonly events: GameEvents;
   constructor(internal: InternalPCProps, props: TraitsProps) {
     super(internal);
     this.main = props.main;
-    this.foreman = props.foreman;
+    this.isForeman = props.foreman;
     this.owned = new Set(props.traits);
     this.events = props.events;
+  }
+
+  public get foreman() {
+    return this.isForeman;
+  }
+
+  public promote() {
+    this.isForeman = true;
+    this.effects().changed();
   }
 
   public has(trait: TraitsID) {
