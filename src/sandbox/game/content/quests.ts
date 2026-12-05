@@ -3,6 +3,7 @@ import { hasBuilding } from "../conditions/hasBuilding";
 import { hqLevel } from "../conditions/hqLevel";
 import { conditionObjective, type ObjectiveDef } from "../quests/objective";
 import type { AlarmWhen } from "../systems/core/calendar";
+import { t, tList } from "./locales";
 import { ResourcesID, type ResourceCost } from "./resources";
 import { BuildingsID } from "./structures";
 
@@ -15,8 +16,19 @@ export interface QuestCategoryData {
 }
 
 export const QUEST_CATEGORIES: readonly QuestCategoryData[] = [
-  { id: "main", title: "Main", autoPin: true },
-  { id: "contract", title: "Contracts" },
+  {
+    id: "main",
+    get title() {
+      return t("quests", "categories.main");
+    },
+    autoPin: true,
+  },
+  {
+    id: "contract",
+    get title() {
+      return t("quests", "categories.contract");
+    },
+  },
 ];
 
 export interface QuestReward {
@@ -58,31 +70,42 @@ export const QUESTS: readonly QuestDef[] = [
   {
     id: QuestID.phase1Camp,
     category: "main",
-    title: "Establish the Camp",
-    description:
-      "The Central Committee expects more than a hole in the rock before authorizing a breach through the Great Wall. Build a Smelter to turn raw ore into usable metal, found an AGH Academy to train specialists and advance research, and raise your Headquarters to level 2. Only once this outpost can stand on its own will the deep descent begin.",
+    get title() {
+      return t("quests", "phase1Camp.title");
+    },
+    get description() {
+      return t("quests", "phase1Camp.description");
+    },
     at: { day: 1, hour: 10 },
     autoPin: false,
     silent: true,
     objectives: [
-      conditionObjective("Build a Smelter", hasBuilding(BuildingsID.smelter)),
-      conditionObjective("Build the AGH Academy", hasBuilding(BuildingsID.agh)),
-      conditionObjective("Upgrade Headquarters to level 2", hqLevel(2)),
+      conditionObjective(() => t("quests", "phase1Camp.objectives.smelter"), hasBuilding(BuildingsID.smelter)),
+      conditionObjective(() => t("quests", "phase1Camp.objectives.agh"), hasBuilding(BuildingsID.agh)),
+      conditionObjective(() => t("quests", "phase1Camp.objectives.hq2"), hqLevel(2)),
     ],
     rewards: {
       resources: { [ResourcesID.beer]: 20 },
-      notes: ["Unlocks Phase 2 — Deep Mine"],
+      get notes() {
+        return [t("quests", "phase1Camp.rewardNote")];
+      },
     },
     confirm: {
-      title: "Begin Phase 2 — Deep Mine",
-      question:
-        "Completing this directive ends Phase 1 and opens the Deep Mine below the Great Wall. Are you sure you want to proceed?",
-      details: [
-        "Daily Party beer subsidies will end — your outpost will have to fund itself.",
-        "Unlocks Phase 2: deeper shaft segments, Crack Launchers, Brewery, and full mine camera.",
-      ],
-      yes: "Start Phase 2",
-      no: "Not yet",
+      get title() {
+        return t("quests", "phase1Camp.confirm.title");
+      },
+      get question() {
+        return t("quests", "phase1Camp.confirm.question");
+      },
+      get details() {
+        return tList("quests", "phase1Camp.confirm.details");
+      },
+      get yes() {
+        return t("quests", "phase1Camp.confirm.yes");
+      },
+      get no() {
+        return t("quests", "phase1Camp.confirm.no");
+      },
     },
   },
 ];

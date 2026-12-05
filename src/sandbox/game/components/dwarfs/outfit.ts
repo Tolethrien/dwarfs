@@ -3,10 +3,26 @@ import { assert } from "@axiom/utils";
 import { BASE_GEAR } from "../../content/gear";
 import type { WornGear } from "../../systems/dwarfs/workforce";
 import Effects from "./effects";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 // the base gear a worker took when ordered, kept for the whole shift
 export default class Outfit extends PragmaComponent {
   private gear: WornGear | undefined;
+
+  public save(out: SaveOut) {
+    out.maybe(this.gear, (gear) => {
+      out.enumId("gear", gear.gear);
+      out.u8(gear.level);
+    });
+  }
+
+  public load(saved: SaveIn) {
+    this.gear = saved.maybe(() => {
+      const gear = saved.tryEnumId("gear");
+      const level = saved.u8();
+      return gear === undefined ? undefined : { gear: gear, level: level };
+    });
+  }
 
   public get worn(): Readonly<WornGear> | undefined {
     return this.gear;

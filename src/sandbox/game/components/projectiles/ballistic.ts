@@ -4,6 +4,7 @@ import Vec2 from "@axiom/vec2";
 import type { BlocksID } from "../../content/blocks";
 import { WORLD } from "../../sceneData";
 import type World from "../../world/world";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 const BALLISTIC = {
   stepTiles: 0.5,
@@ -49,6 +50,23 @@ export default class Ballistic extends PragmaComponent {
     if (this.velocity.x !== 0 || this.velocity.y !== 0) {
       this.actor.transform.setRotation(Math.atan2(this.velocity.y, this.velocity.x));
     }
+  }
+
+  // the flight it made so far: where, how fast, how long it has left
+  public save(out: SaveOut) {
+    out.point(this.actor.transform.getPosition());
+    out.point(this.velocity);
+    out.f64(this.remaining);
+    out.bool(this.stuck);
+  }
+
+  public load(saved: SaveIn) {
+    const position = saved.point();
+    this.actor.transform.teleport(position.x, position.y);
+    const velocity = saved.point();
+    this.velocity.set(velocity.x, velocity.y);
+    this.remaining = saved.f64();
+    this.stuck = saved.bool();
   }
 
   public get isStopped() {

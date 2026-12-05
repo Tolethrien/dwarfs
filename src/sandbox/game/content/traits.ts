@@ -2,6 +2,7 @@ import type Effect from "../effects/effect";
 import { pierce } from "../effects/pierce";
 import { splash } from "../effects/splash";
 import { LightsID } from "./lights";
+import { t } from "./locales";
 
 export enum MainTraitsID {
   intern,
@@ -30,8 +31,12 @@ export interface MainTraitData extends TraitData {
 
 export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
   [MainTraitsID.intern]: {
-    name: "Intern",
-    description: "Covers the basics of digging. Neither fast nor trained, but gets the job done.",
+    get name() {
+      return t("content", "mainTraits.intern.name");
+    },
+    get description() {
+      return t("content", "mainTraits.intern.description");
+    },
     effects: [],
     speed: 3,
     power: 3,
@@ -42,8 +47,12 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     light: LightsID.helmet,
   },
   [MainTraitsID.miner]: {
-    name: "Miner",
-    description: "The backbone of most mines: strong, diligent and fairly sober.",
+    get name() {
+      return t("content", "mainTraits.miner.name");
+    },
+    get description() {
+      return t("content", "mainTraits.miner.description");
+    },
     effects: [],
     speed: 3,
     power: 4,
@@ -55,8 +64,12 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
     plan: "miner",
   },
   [MainTraitsID.pyro]: {
-    name: "Pyro",
-    description: "A blasting specialist: sprinkles saltpetre around the rock, so every pick strike also hurts the blocks next to it.",
+    get name() {
+      return t("content", "mainTraits.pyro.name");
+    },
+    get description() {
+      return t("content", "mainTraits.pyro.description");
+    },
     effects: [splash({ radius: 1, damage: 3 })],
     speed: 3,
     power: 3,
@@ -73,8 +86,12 @@ export const MAIN_TRAITS: Record<MainTraitsID, MainTraitData> = {
 export const MAIN_TRAIT_IDS = Object.keys(MAIN_TRAITS).map(Number) as MainTraitsID[];
 
 export const FOREMAN_TRAIT: TraitData = {
-  name: "Foreman",
-  description: "Piercing flight: breaks through blocks at the start of the shot.",
+  get name() {
+    return t("content", "foreman.name");
+  },
+  get description() {
+    return t("content", "foreman.description");
+  },
   effects: [pierce({ untilSpeed: 1.05, overSpeedPower: 0.3 })],
 };
 
@@ -85,8 +102,12 @@ export enum TraitsID {
 
 export const TRAITS: Record<TraitsID, TraitData> = {
   [TraitsID.tired]: {
-    name: "Tired",
-    description: "Morale fell below 30: won't go to work until it's back to 60.",
+    get name() {
+      return t("content", "traits.tired.name");
+    },
+    get description() {
+      return t("content", "traits.tired.description");
+    },
     effects: [],
   },
 };

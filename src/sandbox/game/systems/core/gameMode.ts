@@ -7,11 +7,13 @@ export type GameModeName = "cutscene" | "game" | "build" | "shoot" | "pilot";
 export const VIEW: ActionName[] = ["cameraUp", "cameraDown", "cameraLeft", "cameraRight", "zoomIn", "zoomOut"];
 
 // the actions each mode lets through, the rest do nothing in it
+const SAVES: ActionName[] = ["quickSave", "quickLoad"];
+
 const MODE_ACTIONS: Record<GameModeName, Set<ActionName>> = {
   cutscene: new Set(["skipStep", "pauseCutscene"]),
-  game: new Set([...VIEW, "select", "toggleBuild"]),
-  build: new Set([...VIEW, "toggleBuild", "cancelBuild", "place", "rotateBuild"]),
-  shoot: new Set([...VIEW, "aim", "stopShooting"]),
+  game: new Set([...VIEW, ...SAVES, "select", "toggleBuild", "gameMenu"]),
+  build: new Set([...VIEW, ...SAVES, "toggleBuild", "cancelBuild", "place", "rotateBuild"]),
+  shoot: new Set([...VIEW, ...SAVES, "aim", "stopShooting"]),
   pilot: new Set(["pilotLeft", "pilotRight", "pilotTrigger", "pilotCancel"]),
 };
 

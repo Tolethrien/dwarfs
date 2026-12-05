@@ -2,6 +2,7 @@ import Navi from "@navi/navi";
 import UINode from "@navi/node";
 import { auto, pw } from "@navi/units";
 import { UI_THEME } from "../../content/ui";
+import { t } from "../../content/locales";
 import type { PanelDef } from "../../systems/ui/gameUI";
 import type Inbox from "../../systems/ui/inbox";
 import type { InboxEntry, InboxKind } from "../../systems/ui/inbox";
@@ -22,10 +23,12 @@ const INBOX_UI = {
 
 type InboxTab = "all" | "warnings";
 
-const TABS: TabItem<InboxTab>[] = [
-  { id: "all", title: "All" },
-  { id: "warnings", title: "Warnings" },
-];
+function inboxTabs(): TabItem<InboxTab>[] {
+  return [
+    { id: "all", title: t("ui", "inbox.all") },
+    { id: "warnings", title: t("ui", "inbox.warnings") },
+  ];
+}
 
 function kindColor(kind: InboxKind) {
   if (kind === "warning") return UI_THEME.colors.lacking;
@@ -49,7 +52,9 @@ export function inboxPanel(inbox: Inbox): PanelDef {
     Navi.clear(list);
     const items = tab === "warnings" ? inbox.entries.filter((entry) => entry.kind === "warning") : inbox.entries;
     if (items.length === 0) {
-      text(list, tab === "warnings" ? "No warnings" : "No messages yet", { color: UI_THEME.colors.muted });
+      text(list, tab === "warnings" ? t("ui", "inbox.noWarnings") : t("ui", "inbox.noMessages"), {
+        color: UI_THEME.colors.muted,
+      });
       return;
     }
     for (const entry of items) addEntry(list, entry);
@@ -57,8 +62,12 @@ export function inboxPanel(inbox: Inbox): PanelDef {
 
   return {
     id: "inbox",
-    title: "Inbox",
-    label: "Inbox",
+    get title() {
+      return t("ui", "inbox.title");
+    },
+    get label() {
+      return t("ui", "inbox.title");
+    },
     bar: "bottomRight",
     width: INBOX_UI.width,
     height: INBOX_UI.windowHeight,
@@ -69,12 +78,12 @@ export function inboxPanel(inbox: Inbox): PanelDef {
     },
     build(content) {
       inbox.markAllRead();
-      tabs(content, TABS, () => tab, (picked) => {
+      tabs(content, inboxTabs(), () => tab, (picked) => {
         tab = picked;
         renderEntries();
       });
       const top = row(content, { fit: true });
-      button(top, "Clear", () => inbox.clear());
+      button(top, t("common", "buttons.clear"), () => inbox.clear());
       const padding = UI_THEME.panel.window.padding;
       const listWidth = INBOX_UI.width - padding.left - padding.right;
       list = scrollList(content, { width: listWidth, height: INBOX_UI.listHeight, autoScroll: true });

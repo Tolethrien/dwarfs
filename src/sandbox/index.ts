@@ -29,8 +29,12 @@ import Glow from "./game/gpu/glow";
 import Mist from "./game/gpu/mist";
 import StructurePlan from "./game/gpu/structurePlan";
 import MagicBarrierMaterial from "./game/gpu/magicBarrier";
+import { debug } from "@debug";
 import { startGame } from "./game/mapSetup";
+import { openSave, takePendingLoad, type SaveRef } from "./game/save/saveGame";
 import { bindActions } from "./game/content/actions";
+import { t } from "./game/content/locales";
+import { toast } from "./game/ui/elements/toast";
 import { closeMenu, openMenu } from "./menu/menuSetup";
 import { SPATIAL_EFFECT, ZOOM_VOLUME_EFFECT } from "./game/audio/spatial";
 import {
@@ -108,10 +112,41 @@ async function preload() {
 
 function setup() {
   bindActions();
-  openMenu((seed) => {
-    closeMenu();
-    startGame(seed);
-  });
+  const pending = takePendingLoad();
+  if (pending) {
+    void loadGame(pending);
+    return;
+  }
+  showMenu();
+}
+
+function showMenu() {
+  openMenu(
+    (seed) => {
+      closeMenu();
+      void startNewGame(seed);
+    },
+    (save) => {
+      closeMenu();
+      void loadGame(save);
+    },
+  );
+}
+
+async function startNewGame(seed: number) {
+  const slot = await window.API.SAVE.newSlot(seed);
+  startGame({ slot: slot, seed: seed });
+}
+
+async function loadGame(ref: SaveRef) {
+  try {
+    const save = await openSave(ref);
+    startGame({ slot: ref.slot, seed: save.summary.seed, save: save });
+  } catch (error) {
+    debug.log.error(`Failed to load save ${ref.slot}/${ref.name}: ${String(error)}`);
+    showMenu();
+    toast(t("menu", "loadFailed"), "error");
+  }
 }
 
 Engine.initialize({ setup, preload });

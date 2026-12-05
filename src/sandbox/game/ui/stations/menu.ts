@@ -12,6 +12,7 @@ import { MAIN_TRAITS, MainTraitsID } from "../../content/traits";
 import { SPECIAL_BEERS, type SpecialBeerID } from "../../content/beers";
 import type { LaunchItemID } from "../../content/items";
 import { RESOURCES } from "../../content/resources";
+import { t } from "../../content/locales";
 import { UI_THEME } from "../../content/ui";
 import { CALENDAR } from "../../systems/core/calendar";
 import type { DwarfState } from "../../systems/dwarfs/roster";
@@ -58,13 +59,15 @@ const MENU = {
   nameLength: 24,
 };
 
-const BEERS: DropdownItem<SpecialBeerID | undefined>[] = [
-  { id: undefined, title: "No special beer" },
-  ...(Object.keys(SPECIAL_BEERS).map(Number) as SpecialBeerID[]).map((id) => ({
-    id: id as SpecialBeerID | undefined,
-    title: SPECIAL_BEERS[id].name,
-  })),
-];
+function stationBeers(): DropdownItem<SpecialBeerID | undefined>[] {
+  return [
+    { id: undefined, title: t("buildings", "station.noSpecialBeer") },
+    ...(Object.keys(SPECIAL_BEERS).map(Number) as SpecialBeerID[]).map((id) => ({
+      id: id as SpecialBeerID | undefined,
+      title: SPECIAL_BEERS[id].name,
+    })),
+  ];
+}
 
 export default class StationMenuUI {
   private readonly window = new UIWindow({
@@ -134,15 +137,19 @@ export default class StationMenuUI {
     return this.window.isOpen;
   }
 
+  public set selectedHours(hours: number) {
+    this.hours = AxiomMath.clamp(hours, STATION.shift.min, STATION.shift.max);
+  }
+
   public get selectedHours() {
     return this.hours;
   }
 
   private build(content: UINode, station: Station) {
     const paper = UI_THEME.paper;
-    text(content, () => `Haul: ${this.actions.haul(station)}`, { color: paper.inkRed });
-    const order = header(content, "Order", true);
-    this.unconnected = text(order, "No working route from the tavern, nobody can be sent here", {
+    text(content, () => t("buildings", "station.haul", { haul: this.actions.haul(station) }), { color: paper.inkRed });
+    const order = header(content, t("common", "buttons.order"), true);
+    this.unconnected = text(order, t("buildings", "station.noRoute"), {
       color: paper.inkRed,
     });
     this.unconnected.setActive(!this.actions.connected(station));
@@ -150,7 +157,7 @@ export default class StationMenuUI {
     this.showClasses();
     stepper(
       order,
-      "Shift",
+      t("buildings", "station.shift"),
       () => `${this.shiftHours(station)} h`,
       (step) => {
         if (station.isLauncher) return;
@@ -160,26 +167,26 @@ export default class StationMenuUI {
     );
     if (this.actions.hasBrewery()) {
       const beer = row(order, { align: "between" });
-      text(beer, "Beer", { color: paper.ink });
-      dropdown(beer, BEERS, this.beer, (id) => (this.beer = id), { paper: true });
+      text(beer, t("buildings", "station.beer"), { color: paper.ink });
+      dropdown(beer, stationBeers(), this.beer, (id) => (this.beer = id), { paper: true });
     }
     const buttons = row(order, { fit: true });
     this.orderButton = button(
       buttons,
-      "Order",
+      t("common", "buttons.order"),
       () => this.actions.order(this.main, this.shiftHours(station), this.selectedBeer(), station),
       {
         tag: "station:order",
         sprite: "dark",
       },
     );
-    this.shootButton = button(buttons, "Shoot", () => this.actions.shoot(station), {
+    this.shootButton = button(buttons, t("common", "buttons.shoot"), () => this.actions.shoot(station), {
       tag: "station:shoot",
       sprite: "dark",
     });
     this.addSendNow(order, station);
 
-    this.itemsSection = header(content, "Items", true);
+    this.itemsSection = header(content, t("buildings", "station.items"), true);
     this.itemsGrid = gridCells(this.itemsSection);
     this.shownItems = [];
     this.fillItems(station, this.actions.items(station));
@@ -187,7 +194,7 @@ export default class StationMenuUI {
     const limit = station.isLauncher ? STATION.launcherLimit : STATION.manualLimit;
     const ordered = header(
       content,
-      () => `Ordered ${this.actions.assigned(station).length}/${limit}`,
+      () => t("buildings", "station.orderedTitle", { count: this.actions.assigned(station).length, limit: limit }),
       true,
     );
     const columns = MENU.ordered;
@@ -195,7 +202,7 @@ export default class StationMenuUI {
       ordered,
       [
         { title: "", width: columns.look },
-        { title: "Name", width: columns.name },
+        { title: t("buildings", "shared.name"), width: columns.name },
         { title: "", width: columns.state },
       ],
       { height: columns.listHeight, paper: true },
@@ -203,8 +210,8 @@ export default class StationMenuUI {
     this.shownOrdered = [];
     this.fillOrdered(station);
     const recall = row(content, { fit: true });
-    button(recall, "Recall waiting", () => this.actions.recall(station, false), { sprite: "dark" });
-    button(recall, "Recall all", () => this.actions.recall(station, true), { sprite: "dark" });
+    button(recall, t("buildings", "station.recallWaiting"), () => this.actions.recall(station, false), { sprite: "dark" });
+    button(recall, t("buildings", "station.recallAll"), () => this.actions.recall(station, true), { sprite: "dark" });
     this.addSettings(this.window.frame, station);
   }
 
@@ -241,9 +248,9 @@ export default class StationMenuUI {
   }
 
   private addSettings(parent: UINode, station: Station) {
-    const settings = collapsible(parent, "Settings", this.settingsOpen, (open) => (this.settingsOpen = open), "footer");
+    const settings = collapsible(parent, t("buildings", "station.settings"), this.settingsOpen, (open) => (this.settingsOpen = open), "footer");
     const name = row(settings, { align: "between" });
-    text(name, "Name", { color: UI_THEME.paper.ink });
+    text(name, t("buildings", "shared.name"), { color: UI_THEME.paper.ink });
     input(name, {
       value: station.name,
       maxLength: MENU.nameLength,
@@ -255,7 +262,7 @@ export default class StationMenuUI {
     });
     stepper(
       settings,
-      "Priority",
+      t("buildings", "station.priority"),
       () => `${station.priority}`,
       (step) => {
         this.actions.setPriority(station, Math.max(station.priority + step, 0));
@@ -292,7 +299,7 @@ export default class StationMenuUI {
     for (const main of this.actions.classes())
       button(
         this.classes,
-        () => `${MainTraitsID[main]} (${this.actions.freeCount(main)})`,
+        () => `${MAIN_TRAITS[main].name} (${this.actions.freeCount(main)})`,
         () => {
           this.main = main;
           this.showClasses();
@@ -322,7 +329,7 @@ export default class StationMenuUI {
     this.shownOrdered = ordered;
     Navi.clear(this.list.body);
     if (ordered.length === 0) {
-      this.list.row(["", "Nobody ordered"]);
+      this.list.row(["", t("buildings", "station.nobodyOrdered")]);
       return;
     }
     for (const dwarf of ordered) {
@@ -344,11 +351,12 @@ export default class StationMenuUI {
 
   private whereText(dwarf: Dwarf) {
     const state = this.actions.stateOf(dwarf);
-    if (state === "travelling") return "on the way";
-    if (state !== "working") return state;
-    const shift = dwarf.getComponent(Shift);
-    assert(shift !== undefined, `Dwarf ${dwarf.name} has no Shift`);
-    const hour = String((shift.endsAt ?? 0) % CALENDAR.hoursPerDay).padStart(2, "0");
-    return `working till ${hour}:00`;
+    if (state === "working") {
+      const shift = dwarf.getComponent(Shift);
+      assert(shift !== undefined, `Dwarf ${dwarf.name} has no Shift`);
+      const hour = String((shift.endsAt ?? 0) % CALENDAR.hoursPerDay).padStart(2, "0");
+      return t("buildings", "station.states.workingTill", { hour: hour });
+    }
+    return t("buildings", `station.states.${state}`);
   }
 }

@@ -18,6 +18,7 @@ import {
   type BuildLayer,
 } from "../../content/build";
 import { FlowID, formatAmount, RESOURCES, type ResourceCost } from "../../content/resources";
+import { t } from "../../content/locales";
 import { SORT_ORDER } from "../../content/render";
 import { SURFACE } from "../../content/surface";
 import { UI_THEME } from "../../content/ui";
@@ -386,9 +387,10 @@ export default class BuildMode extends PragmaSystem {
     check: () => Refusal | undefined,
     build: () => void,
   ) {
+    const shownTitle = this.selected !== undefined ? BUILD_ELEMENTS[this.selected].title : title;
     this.dialog = confirm(
       undefined,
-      `Build ${title}?`,
+      t("ui", "buildMenu.confirmBuild", { title: shownTitle }),
       () => {
         const refusal = check();
         if (refusal !== undefined) {
@@ -396,7 +398,7 @@ export default class BuildMode extends PragmaSystem {
           return;
         }
         if (!this.store.pay(price, FlowID.build, this.selectedName)) { // telemetry: flow reason
-          popAt(InputManager.getMousePos(), "Not enough resources any more", UI_THEME.colors.lacking);
+          popAt(InputManager.getMousePos(), t("ui", "buildMenu.noResourcesAnymore"), UI_THEME.colors.lacking);
           return;
         }
         build();
@@ -418,7 +420,7 @@ export default class BuildMode extends PragmaSystem {
   ) {
     this.dialog = confirm(
       undefined,
-      `Remove ${label}?`,
+      t("ui", "buildMenu.confirmRemove", { label: label }),
       () => {
         const problem = check();
         if (problem !== undefined) {
@@ -435,10 +437,10 @@ export default class BuildMode extends PragmaSystem {
           const back = refund();
           if (Object.keys(back).length > 0) {
             const line = row(content, { fit: true });
-            text(line, "Returns:", { color: UI_THEME.colors.muted });
+            text(line, t("ui", "buildMenu.returns"), { color: UI_THEME.colors.muted });
             cost(line, costEntries(back, []));
           } else {
-            text(content, "Nothing comes back", { color: UI_THEME.colors.muted });
+            text(content, t("ui", "buildMenu.nothingReturns"), { color: UI_THEME.colors.muted });
           }
         },
       },
@@ -449,7 +451,7 @@ export default class BuildMode extends PragmaSystem {
     const missing = this.store.missing(price);
     if (missing.length === 0) return false;
     const list = missing.map(([id, amount]) => `${formatAmount(id, amount)} ${RESOURCES[id].name}`);
-    popAt(InputManager.getMousePos(), `Missing: ${list.join(", ")}`, UI_THEME.colors.lacking);
+    popAt(InputManager.getMousePos(), t("ui", "buildMenu.missingResources", { list: list.join(", ") }), UI_THEME.colors.lacking);
     return true;
   }
 

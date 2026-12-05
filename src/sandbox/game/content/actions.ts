@@ -21,6 +21,9 @@ export const ACTIONS = {
   pilotTrigger: { key: KEY.space, mods: "NoMod" },
   pilotCancel: { key: KEY.escape, mods: "NoMod" },
   skipStep: { key: KEY.space, mods: "NoMod" },
+  quickSave: { key: KEY.f5, mods: "NoMod" },
+  quickLoad: { key: KEY.f9, mods: "NoMod" },
+  gameMenu: { key: KEY.escape, mods: "NoMod" },
   // dev-only for testing cutscenes, remove before final release
   pauseCutscene: { key: KEY.p, mods: "NoMod" },
 } satisfies Record<string, ActionBinding>;

@@ -27,6 +27,13 @@ export default class Conditions extends PragmaSystem {
     this.connect(events.quests.completed, () => this.notify("quests"));
   }
 
+  // debug: the save check compares them before the save and after the load
+  public get watchedList(): readonly { condition: Condition; met: boolean }[] {
+    const list = new Set<Watcher>();
+    for (const group of this.watchers.values()) for (const watcher of group) list.add(watcher);
+    return [...list].map((watcher) => ({ condition: watcher.condition, met: watcher.last }));
+  }
+
   public isMet(condition: Condition) {
     return condition.isMet(this.scene);
   }

@@ -22,6 +22,7 @@ import {
 } from "../../world/railShape";
 import Terrain from "../world/terrain";
 import GameEvents from "../core/gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export type { ShaftJoint } from "../../world/railShape";
 
@@ -46,6 +47,26 @@ export default class Rails extends PragmaSystem {
     this.terrain = this.scene.getSystem(Terrain);
     this.events = this.scene.getSystem(GameEvents);
     this.space = this.scene.sharedData.require(BUILD_SPACE);
+    const saved = savedSection(this.scene, "rails");
+    if (saved) this.load(saved);
+  }
+
+  // in tiles, whole numbers; the rail tiles themselves are in the saved map
+  public save(out: SaveOut) {
+    out.list(this.segments, (segment) => {
+      out.point(segment.from);
+      out.point(segment.step);
+      out.u32(segment.length);
+    });
+    out.list(this.joints, (joint) => {
+      out.point(joint.tile);
+      out.point(joint.anchor);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => this.segments.push({ from: saved.point(), step: saved.point(), length: saved.u32() }));
+    saved.readEach(() => this.holdJoint({ tile: saved.point(), anchor: saved.point() }));
   }
 
   destroy(): void {
@@ -169,6 +190,12 @@ export default class Rails extends PragmaSystem {
   }
 
   public buildJoint(joint: ShaftJoint) {
+    this.holdJoint(joint);
+    this.terrain.place(joint.tile.x, joint.tile.y, BlocksID.rail);
+    this.events.rails.changed.emit();
+  }
+
+  private holdJoint(joint: ShaftJoint) {
     this.joints.push(joint);
     const id = Symbol("shaftJoint");
     this.jointIds.set(joint, id);
@@ -177,8 +204,6 @@ export default class Rails extends PragmaSystem {
       layer: "main",
       shape: boxShape({ x: joint.tile.x, y: joint.tile.y, w: 1, h: 1 }),
     });
-    this.terrain.place(joint.tile.x, joint.tile.y, BlocksID.rail);
-    this.events.rails.changed.emit();
   }
 
   public nearestAnchor(spot: Position2D, anchors: Position2D[], reach: number) {

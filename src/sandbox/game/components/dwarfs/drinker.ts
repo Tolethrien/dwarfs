@@ -2,9 +2,18 @@ import PragmaComponent from "@pragma/component";
 import { assert } from "@axiom/utils";
 import type { SpecialBeerID } from "../../content/beers";
 import Effects from "./effects";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 export default class Drinker extends PragmaComponent {
   public specialBeer: SpecialBeerID | undefined;
+
+  public save(out: SaveOut) {
+    out.maybe(this.specialBeer, (beer) => out.enumId("beers", beer));
+  }
+
+  public load(saved: SaveIn) {
+    this.specialBeer = saved.maybe(() => saved.tryEnumId("beers") as SpecialBeerID | undefined);
+  }
 
   public get dailyWage() {
     return this.effects().wage;

@@ -12,15 +12,19 @@ import Agh from "../components/buildings/agh";
 import Storage from "../components/common/storage";
 import { BUILDINGS, BuildingsID } from "../content/structures";
 import type { BuildingPlace } from "../world/buildingShape";
+import type { Saveable, SaveIn, SaveOut } from "../save/saveFile";
 
 interface BuildingProps {
   id: BuildingsID;
   place: BuildingPlace;
   position: Position2D;
+  // a loaded building's own part: its kind's component reads it
+  saved?: SaveIn;
 }
 
 export default class Building extends PragmaActor {
   public readonly id: BuildingsID;
+  private readonly state: Saveable | undefined;
   constructor(props: BuildingProps) {
     super();
     this.id = props.id;
@@ -32,23 +36,28 @@ export default class Building extends PragmaActor {
     this.addComponent(BuildingLook, { id: props.id, place: props.place });
     this.addComponent(Lamp, { light: BUILDINGS[props.id].light });
     this.addComponent(Revealer, { radius: BUILDINGS[props.id].reveal });
+    const saved = { saved: props.saved };
     switch (props.id) {
       case BuildingsID.tavern:
-        this.addComponent(Tavern);
+        this.state = this.addComponent(Tavern, saved);
         break;
       case BuildingsID.market:
         this.addComponent(Market);
         break;
       case BuildingsID.smelter:
-        this.addComponent(Smelter);
+        this.state = this.addComponent(Smelter, saved);
         break;
       case BuildingsID.headquarters:
         this.addComponent(Storage, { camp: true });
-        this.addComponent(Headquarters);
+        this.state = this.addComponent(Headquarters, saved);
         break;
       case BuildingsID.agh:
-        this.addComponent(Agh);
+        this.state = this.addComponent(Agh, saved);
         break;
     }
+  }
+
+  public save(out: SaveOut) {
+    this.state?.save(out);
   }
 }

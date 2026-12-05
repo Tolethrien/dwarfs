@@ -1,5 +1,6 @@
 import BUILDING_SHEET from "@sandbox/assets/structures/camp-buildings-spritesheet.json";
 import { LightsID } from "./lights";
+import { t } from "./locales";
 
 export const STRUCTURES = {
   plan: { line: 0.08 },
@@ -100,7 +101,9 @@ export interface BuildingData {
 
 export const BUILDINGS: Record<BuildingsID, BuildingData> = {
   [BuildingsID.tavern]: {
-    name: "Tavern",
+    get name() {
+      return t("content", "buildings.tavern");
+    },
     placement: "mine",
     size: { width: 10, height: 19 },
     reserve: { away: 2, up: 2, down: 3 },
@@ -111,7 +114,9 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
     reveal: 28,
   },
   [BuildingsID.market]: {
-    name: "Market",
+    get name() {
+      return t("content", "buildings.market");
+    },
     placement: "surface",
     size: { width: 12, height: 6 },
     reserve: { away: 0, up: 0, down: 0 },
@@ -121,7 +126,9 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
     reveal: 28,
   },
   [BuildingsID.brewery]: {
-    name: "Brewery",
+    get name() {
+      return t("content", "buildings.brewery");
+    },
     placement: "mine",
     size: { width: 11, height: 16 },
     reserve: { away: 2, up: 2, down: 3 },
@@ -131,7 +138,9 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
     reveal: 28,
   },
   [BuildingsID.smelter]: {
-    name: "Smelter",
+    get name() {
+      return t("content", "buildings.smelter");
+    },
     placement: "mine",
     size: { width: 9, height: 9 },
     reserve: { away: 2, up: 2, down: 3 },
@@ -142,7 +151,9 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
     reveal: 28,
   },
   [BuildingsID.headquarters]: {
-    name: "Headquarters",
+    get name() {
+      return t("content", "buildings.headquarters");
+    },
     placement: "surface",
     size: { width: 21, height: 10 },
     reserve: { away: 0, up: 0, down: 0 },
@@ -153,7 +164,9 @@ export const BUILDINGS: Record<BuildingsID, BuildingData> = {
     reveal: 28,
   },
   [BuildingsID.agh]: {
-    name: "AGH",
+    get name() {
+      return t("content", "buildings.agh");
+    },
     placement: "surface",
     size: { width: 18, height: 10 },
     reserve: { away: 0, up: 0, down: 0 },

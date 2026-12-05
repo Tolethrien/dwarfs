@@ -1,4 +1,5 @@
 import RESOURCE_SHEET from "@sandbox/assets/icons/resources.json";
+import { t } from "./locales";
 
 export enum ResourcesID {
   beer,
@@ -21,9 +22,15 @@ export enum ResourceCategory {
 }
 
 export const RESOURCE_CATEGORIES: Record<ResourceCategory, string> = {
-  [ResourceCategory.materials]: "Materials",
-  [ResourceCategory.raw]: "Raw",
-  [ResourceCategory.consumables]: "Consumables",
+  get [ResourceCategory.materials]() {
+    return t("content", "resourceCategories.materials");
+  },
+  get [ResourceCategory.raw]() {
+    return t("content", "resourceCategories.raw");
+  },
+  get [ResourceCategory.consumables]() {
+    return t("content", "resourceCategories.consumables");
+  },
 };
 
 export type ResourceCost = Partial<Record<ResourcesID, number>>;
@@ -36,17 +43,93 @@ export interface ResourceData {
 }
 
 export const RESOURCES: Record<ResourcesID, ResourceData> = {
-  [ResourcesID.beer]: { name: "Beer", unit: "L", icon: RESOURCE_SHEET.frames.beer.crop },
-  [ResourcesID.stone]: { name: "Stone", unit: "kg", icon: RESOURCE_SHEET.frames.stone.crop, category: ResourceCategory.raw },
-  [ResourcesID.ironOre]: { name: "Iron ore", unit: "kg", icon: RESOURCE_SHEET.frames.iron.crop, category: ResourceCategory.raw },
-  [ResourcesID.coal]: { name: "Coal", unit: "kg", icon: RESOURCE_SHEET.frames.coal.crop, category: ResourceCategory.materials },
-  [ResourcesID.boneMeal]: { name: "Bone meal", unit: "kg", icon: RESOURCE_SHEET.frames.bones.crop, category: ResourceCategory.materials },
-  [ResourcesID.ironBars]: { name: "Iron bars", unit: "kg", icon: RESOURCE_SHEET.frames.iron.crop, category: ResourceCategory.materials },
-  [ResourcesID.concrete]: { name: "Concrete", unit: "kg", icon: RESOURCE_SHEET.frames.stone.crop, category: ResourceCategory.materials },
-  [ResourcesID.wood]: { name: "Wood", unit: "kg", icon: RESOURCE_SHEET.frames.wood.crop, category: ResourceCategory.materials },
-  [ResourcesID.flare]: { name: "Flare", unit: "", icon: RESOURCE_SHEET.frames.mixed.crop, category: ResourceCategory.consumables },
-  [ResourcesID.driller]: { name: "Driller", unit: "", icon: RESOURCE_SHEET.frames.iron.crop, category: ResourceCategory.consumables },
-  [ResourcesID.magicBarrier]: { name: "Magic barrier", unit: "", icon: RESOURCE_SHEET.frames.sapphire.crop, category: ResourceCategory.consumables },
+  [ResourcesID.beer]: {
+    get name() {
+      return t("content", "resources.beer");
+    },
+    unit: "L",
+    icon: RESOURCE_SHEET.frames.beer.crop,
+  },
+  [ResourcesID.stone]: {
+    get name() {
+      return t("content", "resources.stone");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.stone.crop,
+    category: ResourceCategory.raw,
+  },
+  [ResourcesID.ironOre]: {
+    get name() {
+      return t("content", "resources.ironOre");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.iron.crop,
+    category: ResourceCategory.raw,
+  },
+  [ResourcesID.coal]: {
+    get name() {
+      return t("content", "resources.coal");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.coal.crop,
+    category: ResourceCategory.materials,
+  },
+  [ResourcesID.boneMeal]: {
+    get name() {
+      return t("content", "resources.boneMeal");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.bones.crop,
+    category: ResourceCategory.materials,
+  },
+  [ResourcesID.ironBars]: {
+    get name() {
+      return t("content", "resources.ironBars");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.iron.crop,
+    category: ResourceCategory.materials,
+  },
+  [ResourcesID.concrete]: {
+    get name() {
+      return t("content", "resources.concrete");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.stone.crop,
+    category: ResourceCategory.materials,
+  },
+  [ResourcesID.wood]: {
+    get name() {
+      return t("content", "resources.wood");
+    },
+    unit: "kg",
+    icon: RESOURCE_SHEET.frames.wood.crop,
+    category: ResourceCategory.materials,
+  },
+  [ResourcesID.flare]: {
+    get name() {
+      return t("content", "resources.flare");
+    },
+    unit: "",
+    icon: RESOURCE_SHEET.frames.mixed.crop,
+    category: ResourceCategory.consumables,
+  },
+  [ResourcesID.driller]: {
+    get name() {
+      return t("content", "resources.driller");
+    },
+    unit: "",
+    icon: RESOURCE_SHEET.frames.iron.crop,
+    category: ResourceCategory.consumables,
+  },
+  [ResourcesID.magicBarrier]: {
+    get name() {
+      return t("content", "resources.magicBarrier");
+    },
+    unit: "",
+    icon: RESOURCE_SHEET.frames.sapphire.crop,
+    category: ResourceCategory.consumables,
+  },
 };
 
 // Object.keys gives enum numbers as strings

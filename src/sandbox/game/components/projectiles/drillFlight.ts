@@ -9,6 +9,7 @@ import BallPhysics from "../../systems/world/ballPhysics";
 import Discovery from "../../systems/world/discovery";
 import Terrain from "../../systems/world/terrain";
 import Vfx from "../../systems/world/vfx";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 const DRILL = {
   stepTiles: 0.4,
@@ -89,6 +90,28 @@ export default class DrillFlight extends PragmaComponent {
   start(): void {
     this.actor.transform.setRotation(this.angle);
     this.revealHere();
+  }
+
+  // the direction and its numbers are the driller's own, given again when it's made
+  public save(out: SaveOut) {
+    out.point(this.actor.transform.getPosition());
+    out.point(this.direction);
+    out.maybe(this.passThrough, (box) => out.box(box));
+    out.f64(this.remaining);
+    out.f64(this.elapsed);
+  }
+
+  public static read(saved: SaveIn) {
+    return {
+      position: saved.point(),
+      direction: saved.point(),
+      passThrough: saved.maybe(() => saved.box()) ?? null,
+    };
+  }
+
+  public load(saved: SaveIn) {
+    this.remaining = saved.f64();
+    this.elapsed = saved.f64();
   }
 
   update(): void {

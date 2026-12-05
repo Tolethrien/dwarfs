@@ -17,6 +17,7 @@ import { hasPlan } from "../conditions/hasPlan";
 import { hqLevel } from "../conditions/hqLevel";
 import { phaseAtLeast } from "../conditions/phaseAtLeast";
 import { PhaseID } from "./phases";
+import { t } from "./locales";
 import { ResourcesID, type ResourceCost } from "./resources";
 import { BuildingsID, STRUCTURES } from "./structures";
 
@@ -36,10 +37,30 @@ export interface BuildCategoryData {
 }
 
 export const BUILD_CATEGORIES: Record<BuildCategoryID, BuildCategoryData> = {
-  [BuildCategoryID.shafts]: { title: "Shafts", layer: "main" },
-  [BuildCategoryID.buildings]: { title: "Buildings", layer: "main" },
-  [BuildCategoryID.transport]: { title: "Transport", layer: "main" },
-  [BuildCategoryID.other]: { title: "Other", layer: "main" },
+  [BuildCategoryID.shafts]: {
+    get title() {
+      return t("content", "buildCategories.shafts");
+    },
+    layer: "main",
+  },
+  [BuildCategoryID.buildings]: {
+    get title() {
+      return t("content", "buildCategories.buildings");
+    },
+    layer: "main",
+  },
+  [BuildCategoryID.transport]: {
+    get title() {
+      return t("content", "buildCategories.transport");
+    },
+    layer: "main",
+  },
+  [BuildCategoryID.other]: {
+    get title() {
+      return t("content", "buildCategories.other");
+    },
+    layer: "main",
+  },
 };
 
 export enum BuildElementID {
@@ -98,91 +119,118 @@ const RETURN_COSTS = {
 export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   [BuildElementID.shaft20]: {
     category: BuildCategoryID.shafts,
-    title: "Shaft +20",
+    get title() {
+      return t("content", "buildElements.shaft20");
+    },
     cost: COSTS.shaft20,
     requires: phaseAtLeast(PhaseID.phase2),
     tool: shaftSegmentTool(20, "Shaft +20", COSTS.shaft20),
   },
   [BuildElementID.shaft30]: {
     category: BuildCategoryID.shafts,
-    title: "Shaft +30",
+    get title() {
+      return t("content", "buildElements.shaft30");
+    },
     cost: COSTS.shaft30,
     requires: phaseAtLeast(PhaseID.phase2),
     tool: shaftSegmentTool(30, "Shaft +30", COSTS.shaft30),
   },
   [BuildElementID.shaftLauncher]: {
     category: BuildCategoryID.shafts,
-    title: "Shaft launcher",
+    get title() {
+      return t("content", "buildElements.shaftLauncher");
+    },
     cost: COSTS.shaftLauncher,
     tool: shaftLauncherTool("Shaft launcher", COSTS.shaftLauncher, RETURN_COSTS.shaftLauncher),
   },
   [BuildElementID.crackLauncher]: {
     category: BuildCategoryID.shafts,
-    title: "Crack launcher",
+    get title() {
+      return t("content", "buildElements.crackLauncher");
+    },
     cost: COSTS.crackLauncher,
     requires: phaseAtLeast(PhaseID.phase2),
     tool: crackLauncherTool("Crack launcher", COSTS.crackLauncher, RETURN_COSTS.crackLauncher),
   },
   [BuildElementID.tavern]: {
     category: BuildCategoryID.buildings,
-    title: "Tavern",
+    get title() {
+      return t("content", "buildElements.tavern");
+    },
     cost: COSTS.tavern,
     requires: hqLevel(1),
     tool: buildingTool(BuildingsID.tavern, "Tavern", COSTS.tavern),
   },
   [BuildElementID.brewery]: {
     category: BuildCategoryID.buildings,
-    title: "Brewery",
+    get title() {
+      return t("content", "buildElements.brewery");
+    },
     cost: COSTS.brewery,
     requires: phaseAtLeast(PhaseID.phase2),
     tool: buildingTool(BuildingsID.brewery, "Brewery", COSTS.brewery),
   },
   [BuildElementID.smelter]: {
     category: BuildCategoryID.buildings,
-    title: "Smelter",
+    get title() {
+      return t("content", "buildElements.smelter");
+    },
     cost: COSTS.smelter,
     requires: hqLevel(1),
     tool: buildingTool(BuildingsID.smelter, "Smelter", COSTS.smelter),
   },
   [BuildElementID.market]: {
     category: BuildCategoryID.buildings,
-    title: "Market",
+    get title() {
+      return t("content", "buildElements.market");
+    },
     cost: COSTS.market,
     requires: hqLevel(2),
     tool: buildingTool(BuildingsID.market, "Market", COSTS.market),
   },
   [BuildElementID.agh]: {
     category: BuildCategoryID.buildings,
-    title: "AGH",
+    get title() {
+      return t("content", "buildElements.agh");
+    },
     cost: COSTS.agh,
     requires: hqLevel(1),
     tool: buildingTool(BuildingsID.agh, "AGH", COSTS.agh),
   },
   [BuildElementID.station]: {
     category: BuildCategoryID.transport,
-    title: "Station",
+    get title() {
+      return t("content", "buildElements.station");
+    },
     cost: COSTS.station,
-    requires: hasPlan("station", "Research Mining Stations in AGH"),
+    requires: hasPlan("station", () => t("content", "requirements.stationPlan")),
     tool: stationTool("Station", COSTS.station, RETURN_COSTS.station),
   },
   [BuildElementID.rail]: {
     category: BuildCategoryID.transport,
-    title: "Rail",
+    get title() {
+      return t("content", "buildElements.rail");
+    },
     cost: COSTS.rail,
     tool: railTool(COSTS.rail),
   },
   [BuildElementID.shaftJoint]: {
     category: BuildCategoryID.transport,
-    title: "Shaft joint",
+    get title() {
+      return t("content", "buildElements.shaftJoint");
+    },
     cost: COSTS.shaftJoint,
     tool: jointTool("Shaft joint", COSTS.shaftJoint),
   },
   [BuildElementID.palisade]: {
     category: BuildCategoryID.other,
-    title: "Palisade",
+    get title() {
+      return t("content", "buildElements.palisade");
+    },
     cost: COSTS.palisade,
-    requires: hasPlan("palisade", "Needs palisade plans from the Party"),
+    requires: hasPlan("palisade", () => t("content", "requirements.palisadePlan")),
     tool: structureTool({
+      element: BuildElementID.palisade,
       name: "Palisade",
       cost: COSTS.palisade,
       size: STRUCTURES.palisade.size,
@@ -197,13 +245,16 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   },
   [BuildElementID.oneWayPalisade]: {
     category: BuildCategoryID.other,
-    title: "One-way palisade",
+    get title() {
+      return t("content", "buildElements.oneWayPalisade");
+    },
     cost: COSTS.palisade,
     requires: all(
-      hasPlan("palisade", "Needs palisade plans from the Party"),
-      hasPlan("oneWayPalisade", "Research One-Way Palisades in AGH"),
+      hasPlan("palisade", () => t("content", "requirements.palisadePlan")),
+      hasPlan("oneWayPalisade", () => t("content", "requirements.oneWayPalisadePlan")),
     ),
     tool: structureTool({
+      element: BuildElementID.oneWayPalisade,
       name: "One-way palisade",
       cost: COSTS.palisade,
       size: STRUCTURES.palisade.size,
@@ -219,10 +270,13 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   },
   [BuildElementID.metalPalisade]: {
     category: BuildCategoryID.other,
-    title: "Metal palisade",
+    get title() {
+      return t("content", "buildElements.metalPalisade");
+    },
     cost: COSTS.metalPalisade,
-    requires: hasPlan("metalPalisade", "Research Reinforced Palisade in AGH"),
+    requires: hasPlan("metalPalisade", () => t("content", "requirements.metalPalisadePlan")),
     tool: structureTool({
+      element: BuildElementID.metalPalisade,
       name: "Metal palisade",
       cost: COSTS.metalPalisade,
       size: STRUCTURES.metalPalisade.size,
@@ -237,13 +291,16 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   },
   [BuildElementID.oneWayMetalPalisade]: {
     category: BuildCategoryID.other,
-    title: "One-way metal palisade",
+    get title() {
+      return t("content", "buildElements.oneWayMetalPalisade");
+    },
     cost: COSTS.metalPalisade,
     requires: all(
-      hasPlan("metalPalisade", "Research Reinforced Palisade in AGH"),
-      hasPlan("oneWayPalisade", "Research One-Way Palisades in AGH"),
+      hasPlan("metalPalisade", () => t("content", "requirements.metalPalisadePlan")),
+      hasPlan("oneWayPalisade", () => t("content", "requirements.oneWayPalisadePlan")),
     ),
     tool: structureTool({
+      element: BuildElementID.oneWayMetalPalisade,
       name: "One-way metal palisade",
       cost: COSTS.metalPalisade,
       size: STRUCTURES.metalPalisade.size,
@@ -259,7 +316,9 @@ export const BUILD_ELEMENTS: Record<BuildElementID, BuildElementData> = {
   },
   [BuildElementID.lockRock]: {
     category: BuildCategoryID.other,
-    title: "Lock rock",
+    get title() {
+      return t("content", "buildElements.lockRock");
+    },
     cost: {},
     tool: lockRockTool(),
   },

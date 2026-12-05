@@ -9,6 +9,7 @@ import { WORLD } from "../../sceneData";
 import type World from "../../world/world";
 import BallPhysics from "./ballPhysics";
 import GameEvents from "../core/gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export interface BallEnteredBiome {
   ball: Ball;
@@ -44,9 +45,12 @@ export default class Biomes extends PragmaSystem {
   awake(): void {
     this.physics = this.scene.getSystem(BallPhysics);
     this.events = this.scene.getSystem(GameEvents);
-    this.world.biomeAreas.forEach((entry, index) => {
-      if (BIOMES[entry.biome]?.starting) this.discovered.add(index);
-    });
+    const saved = savedSection(this.scene, "biomes");
+    if (saved) this.load(saved);
+    else
+      this.world.biomeAreas.forEach((entry, index) => {
+        if (BIOMES[entry.biome]?.starting) this.discovered.add(index);
+      });
     this.connect(this.events.biomes.discovered, (found) => toast(`Discovered: ${found.name}`));
     this.connect(this.events.biomes.ballEntered, (entry) =>
       debug.log.log(`Ball entered ${this.areaName(entry.area)} from ${this.areaName(entry.from)}`),
@@ -63,6 +67,15 @@ export default class Biomes extends PragmaSystem {
     const from = this.cameraArea;
     this.cameraArea = area;
     this.events.biomes.cameraEntered.emit({ area: area, from: from });
+  }
+
+  // the areas by their number: the same seed makes the same areas
+  public save(out: SaveOut) {
+    out.list(this.discovered, (area) => out.u16(area));
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => this.discovered.add(saved.u16()));
   }
 
   public areaName(area: number) {

@@ -2,11 +2,12 @@ import PragmaComponent from "@pragma/component";
 import { assert } from "@axiom/utils";
 import type { Signal } from "@axiom/events";
 import type Dwarf from "../../actors/dwarf";
-import Calendar, { type Alarm } from "../../systems/core/calendar";
+import Calendar, { atHour, type Alarm } from "../../systems/core/calendar";
 import GameEvents from "../../systems/core/gameEvents";
 import Drinker from "./drinker";
 import Ball from "./ball";
 import Seniority from "./seniority";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 export interface ShiftSignals {
   shiftEnded: Signal<Dwarf>;
@@ -16,6 +17,8 @@ export default class Shift extends PragmaComponent {
   private hours = 0;
   private startedAt = 0;
   private alarm: Alarm | undefined;
+  // a loaded shift ends when it would have, not hours after the load
+  private loadedEnd: number | undefined;
   declare private events: GameEvents;
   declare private calendar: Calendar;
 
@@ -38,8 +41,26 @@ export default class Shift extends PragmaComponent {
 
   start(): void {
     if (this.hours === 0) return;
+    const loadedEnd = this.loadedEnd;
+    this.loadedEnd = undefined;
+    if (loadedEnd !== undefined) {
+      this.alarm = this.calendar.alarm(atHour(loadedEnd), () => this.end());
+      return;
+    }
     this.startedAt = this.calendar.time;
     this.alarm = this.calendar.alarm({ after: this.hours }, () => this.end());
+  }
+
+  public save(out: SaveOut) {
+    out.f64(this.hours);
+    out.f64(this.startedAt);
+    out.optional(this.alarm?.at);
+  }
+
+  public load(saved: SaveIn) {
+    this.hours = saved.f64();
+    this.startedAt = saved.f64();
+    this.loadedEnd = saved.optional();
   }
 
   destroy(): void {

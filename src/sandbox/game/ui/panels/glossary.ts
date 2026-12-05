@@ -11,6 +11,7 @@ import {
   type GlossarySubcategoryID,
 } from "../../content/glossary";
 import { UI_THEME } from "../../content/ui";
+import { t } from "../../content/locales";
 import type Glossary from "../../systems/core/glossary";
 import type PlayerStats from "../../systems/core/playerStats";
 import type { PanelDef } from "../../systems/ui/gameUI";
@@ -71,7 +72,7 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
         title: unread > 0 ? `${category.title} (${unread})` : category.title,
       };
     });
-    items.push({ id: "stats", title: "Stats" });
+    items.push({ id: "stats", title: t("ui", "glossary.statsTab") });
     tabs(tabBarHost, items, () => tab, (picked) => {
       if (tab === picked) return;
       tab = picked;
@@ -86,7 +87,7 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
     Navi.clear(detailList);
     const entry: GlossaryEntryData | undefined = selectedId ? GLOSSARY_BY_ID[selectedId] : undefined;
     if (!entry || !glossary.isUnlocked(entry.id)) {
-      text(detailList, "Select an entry from the list.", { color: UI_THEME.colors.muted });
+      text(detailList, t("ui", "glossary.selectHint"), { color: UI_THEME.colors.muted });
       return;
     }
     const sub = GLOSSARY_SUBCATEGORIES.find((item) => item.id === entry.subcategory);
@@ -94,7 +95,7 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
     if (sub) text(detailList, sub.title, { color: UI_THEME.colors.muted });
     paragraph(detailList, entry.lore);
     if (entry.facts && entry.facts.length > 0) {
-      divider(detailList, "Details");
+      divider(detailList, t("ui", "glossary.details"));
       for (const fact of entry.facts) paragraph(detailList, `• ${fact}`, { color: UI_THEME.colors.muted });
     }
   }
@@ -161,13 +162,13 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
     shownMined = stats.minedTotal;
     shownName = stats.name;
     const list = scrollList(bodyHost, { width: innerWidth(), height: GLOSSARY_UI.height, autoScroll: true });
-    if (stats.name) statRow(list, "Director", stats.name);
-    statRow(list, "Glossary discovered", `${glossary.unlockedCount} / ${glossary.totalCount}`);
-    statRow(list, "Total blocks mined", String(stats.minedTotal));
-    divider(list, "Mined blocks");
+    if (stats.name) statRow(list, t("ui", "glossary.overforeman"), stats.name);
+    statRow(list, t("ui", "glossary.discovered"), `${glossary.unlockedCount} / ${glossary.totalCount}`);
+    statRow(list, t("ui", "glossary.totalMined"), String(stats.minedTotal));
+    divider(list, t("ui", "glossary.minedBlocks"));
     const mined = [...stats.minedList.entries()].sort((a, b) => b[1] - a[1]);
     if (mined.length === 0) {
-      text(list, "No blocks mined yet", { color: UI_THEME.colors.muted });
+      text(list, t("ui", "glossary.noBlocksMined"), { color: UI_THEME.colors.muted });
       return;
     }
     for (const [block, count] of mined) statRow(list, formatBlockName(block), String(count));
@@ -188,8 +189,12 @@ export function glossaryPanel(glossary: Glossary, stats: PlayerStats): PanelDef 
 
   return {
     id: "glossary",
-    title: "Glossary",
-    label: "Glossary",
+    get title() {
+      return t("ui", "glossary.title");
+    },
+    get label() {
+      return t("ui", "glossary.title");
+    },
     bar: "top",
     width: GLOSSARY_UI.width,
     height: GLOSSARY_UI.windowHeight,

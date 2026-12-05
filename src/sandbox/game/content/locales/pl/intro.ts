@@ -1,0 +1,166 @@
+import type { LocaleShape } from "@engine/i18n";
+import type { EN_INTRO } from "../en/intro";
+
+export const PL_INTRO: LocaleShape<typeof EN_INTRO> = {
+  lines: {
+    dark: "To musi być ta góra...",
+    spot: "Szramy na obsydianie... dokładnie jak na mapie.",
+    call: "Kuzyni! To tutaj! Zakładamy naszą placówkę!",
+    letsGo: "Ruszamy!",
+    here: "Tutaj postawimy naszą siedzibę!",
+    council: [
+      "Pod nami jest czysty obsydian — nic go nie przebije!",
+      "Sam Wielki Kustosz wydał nam na tę okazję specjalny prototyp.",
+      "Skarbmistrz?! Zwykła kopalnia w dalekich górach, a dostajemy ładunek prosto ze skarbca? Zresztą — żadna bomba nie ruszy obsydianu.",
+      "Ten jest spękany, Kuzynie. Dokładnie pod taki zaprojektowano ten ładunek. Z resztą nie musimy się głowić.",
+      "Uwierzę, jak zobaczę...",
+    ],
+    fuse: "tssssss...",
+    worked: "Rozerwało go! Skarbmistrz wiedział, co daje!",
+    mainToy: "Dobra robota. Teraz nasza główna zabawka.",
+    workedAgain: "Udało się! Znowu!",
+    fetchPeasants: "Świetnie! Sprowadźcie robotników, których przysłała Wielka Izba — pomogą nam postawić szyb!",
+    hourLater: "Godzinę później...",
+    toWork: "No nareszcie! Do roboty — za Wspólny Urob!",
+    peasants: ["Za Wspólnotę!", "Robi się!", "Kilofy w dłoń!", "Praca, praca!"],
+    greatWork: "Świetna robota, wszyscy!",
+    restInHall: "Odpocznijcie w sali narad — rozłożyliśmy dla nas śpiwory.",
+    restReply: "Nie trzeba nam dwa razy powtarzać!",
+    tomorrowCamp: "Jutro stawiamy nasz obóz na nogi!",
+    nextMorning: "Następnego ranka...",
+    openBuild: "Otwórz tryb budowy [Tab]",
+    pickShafts: "Otwórz Szyby",
+    pickLauncher: "Wybierz wyrzutnię szybową",
+    placeLauncher: "Postaw wyrzutnię na ścianie szybu",
+    closeBuild: "Zamknij tryb budowy [Tab]",
+    clickLauncher: "Kliknij wyrzutnię szybową",
+    orderDwarf: "Zamów krasnoluda do wyrzutni",
+    rideDwarf: "Poczekaj na przyjazd krasnoluda",
+    pressShoot: "Kliknij Strzel",
+    aimShoot: "Naciągnij i puść, żeby wystrzelić",
+    speedUp: "Możesz przyspieszyć grę — kliknij x2!",
+    digTavern: "Wyczyść zaznaczoną grotę pod karczmę",
+    waitLeaveCave: "Poczekaj, aż krasnoludy opuszczą grotę",
+    clickRemove: "Kliknij Usuń",
+    removeLauncher: "Kliknij wyrzutnię szybową, żeby ją usunąć",
+    pickBuildings: "Otwórz Budynki",
+    pickTavern: "Wybierz karczmę",
+    placeTavern: "Postaw karczmę w wykopanej grocie",
+    clickTavern: "Kliknij karczmę",
+    hireInterns: "Zatrudnij Internów!",
+    closeTavern: "Zamknij karczmę",
+    clickStation: "Kliknij stację",
+    shift: "Ustaw długość szychty na 4h",
+    orderIntern: "Zamów Interna na stację",
+    launcherPlacement: "Postaw ją bliżej środka szybu — potrzeba miejsca na karczmę",
+  },
+  buttons: {
+    setUpHeadquarters: "Postaw siedzibę",
+    buildShaft: "Zbuduj szyb",
+    toStation: "Idź do stacji",
+  },
+  checklists: {
+    shaftLauncher: {
+      title: "Wyrzutnia szybowa",
+      place: "Postaw wyrzutnię szybową",
+      closeBuild: "Zamknij tryb budowy [Tab]",
+    },
+    digTavern: {
+      title: "Wykop grotę pod Karczmę",
+      order: "Zamów krasnoluda do wyrzutni",
+      shoot: "Wystrzel krasnoluda w skałę",
+      clear: "Wyczyść zaznaczoną grotę",
+      return: "Poczekaj na powrót krasnoludów",
+    },
+    buildTavern: {
+      title: "Zbuduj Karczmę",
+      remove: "Usuń tymczasową wyrzutnię",
+      build: "Postaw Karczmę w grocie",
+      closeBuild: "Zamknij tryb budowy [Tab]",
+    },
+    hireCrew: {
+      title: "Zatrudnij załogę",
+      hire: "Zatrudnij Internów",
+      close: "Zamknij Karczmę",
+    },
+    firstShift: {
+      title: "Pierwsza szychta",
+      order: "Zamów Interna (szychta 4h)",
+      launch: "Wystrzel Interna w kopalnię",
+    },
+  },
+  popups: {
+    shaft: {
+      title: "Nasz Wielki Szyb",
+      lines: [
+        "Oto nasz Wielki Szyb — główna arteria kopalni.",
+        "Z czasem pozwoli nam schodzić z ekspedycjami coraz głębiej.",
+      ],
+    },
+    shaftLauncher: {
+      title: "Wyrzutnia szybowa",
+      lines: [
+        "Wyrzutnia krasnoludów montowana na ścianie szybu do kopania w bok.",
+        "Wystrzeliwuje naraz 2 krasnoludy na 4-godzinne szychty.",
+        "Przy postawieniu wywołuje mały wybuch, żeby zrobić miejsce na start!",
+        "Wskazówka: unikaj stawiania jej tuż przy złożach rud — kopie się je dużo dłużej.",
+      ],
+    },
+    tavernNeed: {
+      title: "Czas na Karczmę",
+      lines: [
+        "Nasze krasnoludy potrzebują karczmy — miejsca, gdzie odpoczną między szychtami i skąd ruszą do pracy.",
+        "Wykopmy pod nią grotę przy szybie. Użyj nowej wyrzutni, żeby wyczyścić wszystko wewnątrz zaznaczonego obrysu!",
+      ],
+    },
+    tavernDug: {
+      title: "Świetna robota!",
+      lines: [
+        "Tyle miejsca w zupełności wystarczy na karczmę.",
+        "Zanim ją postawimy, musimy jeszcze usunąć tymczasową wyrzutnię...",
+      ],
+    },
+    tavernReady: {
+      title: "Karczma gotowa!",
+      lines: [
+        "Świetnie — teraz nasze krasnoludy mają własne miejsce!",
+        "Robotnicy Wielkiej Izby skończyli swoje zadanie i wracają do stolicy. W tych dalekich górach niełatwo o dostawy — od teraz nasza placówka musi stać się samowystarczalna!",
+      ],
+    },
+    applications: {
+      title: "Podania",
+      lines: [
+        "Oto nasze okno podań.",
+        "Codziennie o 12:00 nowe krasnoludy będą tu zostawiać swoje podania.",
+      ],
+    },
+    applicant: {
+      title: "Kandydat: {name}",
+      intro: "W tej chwili mamy podania od klasy {name}.",
+      stats: "Szybkość {speed} · Siła {power} · Zatrudnienie {hireCost} piwa · Dniówka {wage} piwa dziennie",
+    },
+    stationIntro: {
+      title: "Stacja wydobywcza",
+      lines: [
+        "W przeciwieństwie do tymczasowej wyrzutni pełna stacja mieści naraz do 3 krasnoludów.",
+        "Możesz ustawiać długość szychty (2–8 godzin) — wysyłanie krasnoludów jest darmowe, utrzymują się z dniówki wypłacanej każdego ranka o 8:00 — i strzelać głęboko w kopalnię w dowolnym kierunku!",
+      ],
+    },
+  },
+  directive: {
+    title: "POUFNE — TAJNY DEKRET № 04",
+    salutation: "Nadsztygarze,",
+    lines: [
+      "Nasza placówka ruszyła. Na papierze to zwykła kopalnia dostarczająca kamień i rudę na odbudowę Wspólnoty Urobu oraz walkę z Wolnościowcami z Wolnych Kopalń. Tylko tyle muszą wiedzieć nasi kuzyni w obozie — i pilnujcie, by nic więcej nie usłyszeli.",
+      "Prawdziwy cel tej wyprawy pozostaje między nami. Szramy w obsydianie, które właśnie przebiliście, zostawił sam Pierwszy Myśliciel. To pod warstwami tej niezniszczalnej skały zapieczętował swoje Relikwie — jedyne narzędzie zdolne raz na zawsze zjednoczyć nasz rozdarty naród i położyć kres bezsensownemu rozlewowi krwi.",
+      "Mapa i garść nieznanego surowca ze starego królewskiego skarbca pozwoliły zbudować tylko dwa prototypy bomb obsydianowych. Pierwszy właśnie otworzył nasz szyb. Drugi trzymamy w rezerwie na Wielki Mur pod wami — wydamy go, gdy tylko wasz obóz stanie na własnych nogach. Później będziecie musieli improwizować i znaleźć własny sposób — mamy podejrzenia, że te kopalnie kryją coś, co pozwoli wam osiągnąć cel.",
+      "Wierzymy w wasz rozsądek, Nadsztygarze. Dla dobra całej Wspólnoty Urobu jesteśmy gotowi zapłacić każdą cenę — i pamiętajcie, że w tej sprawie nikt z nas nie jest niezastąpiony.",
+    ],
+    signature: "— Wielki Kustosz i Skarbmistrz",
+    hintTitle: "Zaopatrzenie",
+    hint: "Przez całą Fazę 1 Wielka Izba przyznaje dzienny przydział {beer} piwa o {hour}. Jeśli zabraknie, w siedzibie (HQ) można ustawić codzienne dostawy kamienia za dodatkowe piwo.",
+    divider: "Podpis",
+    prompt: "Podpisz poniżej, aby objąć pełne dowództwo nad ekspedycją:",
+    confirm: "Podpisz i zacznij",
+  },
+};

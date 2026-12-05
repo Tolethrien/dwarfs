@@ -1,6 +1,6 @@
 {
   "name"           :"game-engine-core",
-  "productName"    :"game-engine-core",
+  "productName"    :"Krasnokopalnia",
   "version"        :"1.0.0",
   "description"    :"dev branch of a core element of engine",
   "main"           :".vite/build/main.js",

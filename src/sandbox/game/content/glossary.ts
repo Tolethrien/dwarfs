@@ -1,14 +1,23 @@
 import { BiomesID } from "./biomes";
 import { BlocksID } from "./blocks";
+import { t, tList } from "./locales";
+import type { EN_GLOSSARY } from "./locales/en/glossary";
 import { formatAmount, RESOURCES, ResourcesID } from "./resources";
 import { RecipeID, RECIPES } from "./smelter";
 import { BuildingsID } from "./structures";
 import { MAIN_TRAITS, MainTraitsID, TraitsID } from "./traits";
 import { describeResourceDrop } from "../drops/resources";
 
+type GlossaryEntryKey = keyof typeof EN_GLOSSARY.entries;
+
 function classFacts(main: MainTraitsID) {
   const data = MAIN_TRAITS[main];
-  return [`Base DMG: ${data.power}`, `Speed: ${data.speed}`, `Hiring: ${data.hireCost} L`, `Wage: ${data.wage} L/day`];
+  return [
+    t("glossary", "facts.baseDmg", { value: data.power }),
+    t("glossary", "facts.speed", { value: data.speed }),
+    t("glossary", "facts.hiring", { value: data.hireCost }),
+    t("glossary", "facts.wage", { value: data.wage }),
+  ];
 }
 
 export type GlossaryCategoryID = "mine" | "crew" | "structures" | "items" | "recipes" | "world";
@@ -57,27 +66,46 @@ export interface GlossaryEntryData {
   unlock?: GlossaryUnlock;
 }
 
+function categoryData(id: GlossaryCategoryID): GlossaryCategoryData {
+  return {
+    id: id,
+    get title() {
+      return t("glossary", `categories.${id}`);
+    },
+  };
+}
+
+function subcategoryData(id: GlossarySubcategoryID, category: GlossaryCategoryID): GlossarySubcategoryData {
+  return {
+    id: id,
+    category: category,
+    get title() {
+      return t("glossary", `subcategories.${id}`);
+    },
+  };
+}
+
 export const GLOSSARY_CATEGORIES: GlossaryCategoryData[] = [
-  { id: "mine", title: "Mine" },
-  { id: "crew", title: "Crew" },
-  { id: "structures", title: "Structures" },
-  { id: "items", title: "Items" },
-  { id: "recipes", title: "Recipes" },
-  { id: "world", title: "World" },
+  categoryData("mine"),
+  categoryData("crew"),
+  categoryData("structures"),
+  categoryData("items"),
+  categoryData("recipes"),
+  categoryData("world"),
 ];
 
 export const GLOSSARY_SUBCATEGORIES: GlossarySubcategoryData[] = [
-  { id: "blocks", category: "mine", title: "Blocks" },
-  { id: "resources", category: "mine", title: "Resources" },
-  { id: "biomes", category: "mine", title: "Biomes" },
-  { id: "classes", category: "crew", title: "Classes" },
-  { id: "traits", category: "crew", title: "Traits" },
-  { id: "buildings", category: "structures", title: "Buildings" },
-  { id: "constructs", category: "structures", title: "Constructs" },
-  { id: "equipment", category: "items", title: "Station Items" },
-  { id: "smelter", category: "recipes", title: "Smelter" },
-  { id: "kingdom", category: "world", title: "Kingdom" },
-  { id: "mission", category: "world", title: "Our Mission" },
+  subcategoryData("blocks", "mine"),
+  subcategoryData("resources", "mine"),
+  subcategoryData("biomes", "mine"),
+  subcategoryData("classes", "crew"),
+  subcategoryData("traits", "crew"),
+  subcategoryData("buildings", "structures"),
+  subcategoryData("constructs", "structures"),
+  subcategoryData("equipment", "items"),
+  subcategoryData("smelter", "recipes"),
+  subcategoryData("kingdom", "world"),
+  subcategoryData("mission", "world"),
 ];
 
 function smelterFacts(id: RecipeID) {
@@ -89,236 +117,137 @@ function smelterFacts(id: RecipeID) {
       return `${formatAmount(resourceId, amount!)} ${RESOURCES[resourceId].name}`;
     });
   return [
-    "Building: Smelter",
-    `Input: ${inputs.join(" + ")}`,
-    `Time: ${recipe.hours} h`,
-    `Output: ${describeResourceDrop(recipe.output)}`,
+    t("glossary", "facts.smelterBuilding"),
+    t("glossary", "facts.input", { list: inputs.join(" + ") }),
+    t("glossary", "facts.time", { hours: recipe.hours }),
+    t("glossary", "facts.output", { drop: describeResourceDrop(recipe.output) }),
   ];
 }
 
-// test entries to verify unlocking, unread highlights, and layout
+function entry(
+  id: string,
+  subcategory: GlossarySubcategoryID,
+  key: GlossaryEntryKey,
+  options: { facts?: () => string[]; startsUnlocked?: boolean; unlock?: GlossaryUnlock },
+): GlossaryEntryData {
+  return {
+    id: id,
+    subcategory: subcategory,
+    get title() {
+      return t("glossary", `entries.${key}.title`);
+    },
+    get lore() {
+      return t("glossary", `entries.${key}.lore`);
+    },
+    get facts() {
+      return options.facts?.();
+    },
+    startsUnlocked: options.startsUnlocked,
+    unlock: options.unlock,
+  };
+}
+
 export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
-  {
-    id: "block.dirt",
-    subcategory: "blocks",
-    title: "Dirt",
-    lore: "Loose, damp earth packed near the upper crust. Even the greenest intern breaks through it without breaking a sweat.",
-    facts: ["HP: 3", "Yield: 0.2 kg Stone"],
+  entry("block.dirt", "blocks", "dirt", {
+    facts: () => tList("glossary", "entries.dirt.facts"),
     unlock: { kind: "mine", block: BlocksID.dirt },
-  },
-  {
-    id: "block.sandstone",
-    subcategory: "blocks",
-    title: "Sandstone",
-    lore: "Warm, layered rock just beneath the topsoil. Crumbles easily enough for early crews and yields usable stone.",
-    facts: ["HP: 4.5", "Yield: 0.75 kg Stone", "1.5% chance: 0.5 kg Coal or Iron ore"],
+  }),
+  entry("block.sandstone", "blocks", "sandstone", {
+    facts: () => tList("glossary", "entries.sandstone.facts"),
     unlock: { kind: "mine", block: BlocksID.sandstone },
-  },
-  {
-    id: "block.stone",
-    subcategory: "blocks",
-    title: "Stone",
-    lore: "The stubborn grey backbone of the mountain. Loud under the pick, reliable in mortar, endless in supply.",
-    facts: ["HP: 6", "Yield: 0.75 kg Stone", "1.5% chance: 0.5 kg Coal or Iron ore"],
+  }),
+  entry("block.stone", "blocks", "stone", {
+    facts: () => tList("glossary", "entries.stone.facts"),
     unlock: { kind: "mine", block: BlocksID.stone },
-  },
-  {
-    id: "block.coal",
-    subcategory: "blocks",
-    title: "Coal Vein",
-    lore: "Black seams that smoulder in the lamp-light. Without coal, the smelters go cold and the whole camp stalls.",
-    facts: ["HP: 6.5", "Yield: 0.5 kg Coal"],
+  }),
+  entry("block.coal", "blocks", "coal", {
+    facts: () => tList("glossary", "entries.coal.facts"),
     unlock: { kind: "mine", block: BlocksID.coal },
-  },
-  {
-    id: "block.iron",
-    subcategory: "blocks",
-    title: "Iron Ore",
-    lore: "Heavy, metallic veins prized by smiths and bureaucrats alike. Tougher than plain rock — bring proper miners.",
-    facts: ["HP: 7.2", "Yield: 0.5 kg Iron ore"],
+  }),
+  entry("block.iron", "blocks", "iron", {
+    facts: () => tList("glossary", "entries.iron.facts"),
     unlock: { kind: "mine", block: BlocksID.iron },
-  },
-  {
-    id: "block.obsidian",
-    subcategory: "blocks",
-    title: "Obsidian",
-    lore: "Volcanic glass cooled under immense pressure. Ordinary picks glance right off its surface with a dull spark.",
-    facts: ["Indestructible", "Deflects every strike"],
+  }),
+  entry("block.obsidian", "blocks", "obsidian", {
+    facts: () => tList("glossary", "entries.obsidian.facts"),
     unlock: { kind: "deflect", block: BlocksID.obsidian },
-  },
-  {
-    id: "resource.stone",
-    subcategory: "resources",
-    title: "Stone",
-    lore: "Cut and hauled out by the tonne. Good for walls, mortar, and daily quotas shipped back to the crown.",
-    facts: ["Mined from most rock types", "Can be shipped at Headquarters for beer"],
+  }),
+  entry("resource.stone", "resources", "resStone", {
+    facts: () => tList("glossary", "entries.resStone.facts"),
     unlock: { kind: "resource", resource: ResourcesID.stone },
-  },
-  {
-    id: "resource.coal",
-    subcategory: "resources",
-    title: "Coal",
-    lore: "Black fuel chipped straight out of deep seams. Keeps the Smelter burning day and night.",
-    facts: ["Mined from Coal Veins", "Used as fuel in the Smelter"],
+  }),
+  entry("resource.coal", "resources", "resCoal", {
+    facts: () => tList("glossary", "entries.resCoal.facts"),
     unlock: { kind: "resource", resource: ResourcesID.coal },
-  },
-  {
-    id: "resource.ironOre",
-    subcategory: "resources",
-    title: "Iron Ore",
-    lore: "Raw metallic chunks hauled up from iron veins. Heavy, rough, and useless until it meets a hot furnace.",
-    facts: ["Mined from Iron Ore veins", "Smelted into Iron Bars"],
+  }),
+  entry("resource.ironOre", "resources", "resIronOre", {
+    facts: () => tList("glossary", "entries.resIronOre.facts"),
     unlock: { kind: "resource", resource: ResourcesID.ironOre },
-  },
-  {
-    id: "resource.ironBars",
-    subcategory: "resources",
-    title: "Iron Bars",
-    lore: "Smelted from raw ore and cast into stamped ingots. The real measure of a productive outpost.",
-    facts: ["Produced in the Smelter", "Used for upgrades and directives"],
+  }),
+  entry("resource.ironBars", "resources", "resIronBars", {
+    facts: () => tList("glossary", "entries.resIronBars.facts"),
     unlock: { kind: "resource", resource: ResourcesID.ironBars },
-  },
-  {
-    id: "biome.overgrown",
-    subcategory: "biomes",
-    title: "Overgrown Grotto",
-    lore: "Subterranean pockets where damp moss and pale roots cling to the stone far below the sun.",
-    facts: ["Replaces plain rock with soft Moss (HP: 2)"],
+  }),
+  entry("biome.overgrown", "biomes", "overgrown", {
+    facts: () => tList("glossary", "entries.overgrown.facts"),
     unlock: { kind: "biome", biome: BiomesID.overgrown },
-  },
-  {
-    id: "biome.frozen",
-    subcategory: "biomes",
-    title: "Frozen Depths",
-    lore: "Drafty caverns coated in ancient ice. Cold enough to freeze a tankard if a shift drags on.",
-    facts: ["Replaces plain rock with Ice (HP: 4)"],
+  }),
+  entry("biome.frozen", "biomes", "frozen", {
+    facts: () => tList("glossary", "entries.frozen.facts"),
     unlock: { kind: "biome", biome: BiomesID.frozen },
-  },
-  {
-    id: "crew.intern",
-    subcategory: "classes",
-    title: "Intern",
-    lore: "Fresh off the surface lift with a cheap pick and big ambitions. Cheap to keep in beer, slow on hard ore.",
-    facts: classFacts(MainTraitsID.intern),
+  }),
+  entry("crew.intern", "classes", "intern", {
+    facts: () => classFacts(MainTraitsID.intern),
     startsUnlocked: true,
-  },
-  {
-    id: "crew.miner",
-    subcategory: "classes",
-    title: "Miner",
-    lore: "Seasoned hands who know how to read a seam and keep their footing when the tunnel shakes.",
-    facts: classFacts(MainTraitsID.miner),
+  }),
+  entry("crew.miner", "classes", "miner", {
+    facts: () => classFacts(MainTraitsID.miner),
     unlock: { kind: "class", main: MainTraitsID.miner },
-  },
-  {
-    id: "crew.pyro",
-    subcategory: "classes",
-    title: "Pyro",
-    lore: "Smells of saltpetre and singed beard. Every swing of his pick cracks the rock around it too, so stand well back.",
-    facts: [...classFacts(MainTraitsID.pyro), "Each strike also deals 3 DMG to adjacent blocks"],
+  }),
+  entry("crew.pyro", "classes", "pyro", {
+    facts: () => [...classFacts(MainTraitsID.pyro), t("glossary", "entries.pyro.extraFact")],
     unlock: { kind: "class", main: MainTraitsID.pyro },
-  },
-  {
-    id: "trait.tired",
-    subcategory: "traits",
-    title: "Tired",
-    lore: "Push a dwarf past his limits and he will simply sit down with an empty mug until morale returns.",
-    facts: ["Triggers below 30 morale", "Clears at 60 morale in the Tavern"],
+  }),
+  entry("trait.tired", "traits", "tired", {
+    facts: () => tList("glossary", "entries.tired.facts"),
     unlock: { kind: "trait", trait: TraitsID.tired },
-  },
-  {
-    id: "structure.hq",
-    subcategory: "buildings",
-    title: "Headquarters",
-    lore: "The administrative heart of the outpost: desks, ledgers, and the direct line to royal inspectors.",
-    facts: ["Handles upgrades and shipments"],
+  }),
+  entry("structure.hq", "buildings", "hq", {
+    facts: () => tList("glossary", "entries.hq.facts"),
     startsUnlocked: true,
-  },
-  {
-    id: "structure.tavern",
-    subcategory: "buildings",
-    title: "Tavern",
-    lore: "Warm lanterns, full tankards, and a sturdy roof underground. Where dwarfs rest between shifts and new applicants leave their papers.",
-    facts: ["Restores morale", "Receives new applications daily at 12:00"],
+  }),
+  entry("structure.tavern", "buildings", "tavern", {
+    facts: () => tList("glossary", "entries.tavern.facts"),
     startsUnlocked: true,
-  },
-  {
-    id: "structure.palisade",
-    subcategory: "constructs",
-    title: "Palisade",
-    lore: "Timber beams wedged across a tunnel to redirect flying dwarfs and hold back unwanted guests.",
-    facts: ["HP: 10", "Friendly bounces wear 1 HP regardless of DMG"],
+  }),
+  entry("structure.palisade", "constructs", "palisade", {
+    facts: () => tList("glossary", "entries.palisade.facts"),
     unlock: { kind: "plan", plan: "palisade" },
-  },
-  {
-    id: "item.flare",
-    subcategory: "equipment",
-    title: "Flare",
-    lore: "A sputtering crimson signal flare packed with magnesium and red saltpetre. Fired in a high arc straight through solid stone to scout what waits in the dark.",
-    facts: [
-      "Launched from Stations (full 360° aim)",
-      "Flies in a gravity arc through ordinary rock and reveals fog of war",
-      "Stops on Obsidian and burns briefly where it strikes",
-    ],
+  }),
+  entry("item.flare", "equipment", "flare", {
+    facts: () => tList("glossary", "entries.flare.facts"),
     unlock: { kind: "resource", resource: ResourcesID.flare },
-  },
-  {
-    id: "item.driller",
-    subcategory: "equipment",
-    title: "Driller",
-    lore: "A clockwork iron boring head built for punching clean tunnels straight into deep rock. Leaves nothing standing in its path — and nothing left to haul back.",
-    facts: [
-      "Launched from Stations and Shaft Launchers",
-      "Bores a straight tunnel for 6.75 s without collecting resources",
-      "Stops on Obsidian, buildings, and locked rock",
-    ],
+  }),
+  entry("item.driller", "equipment", "driller", {
+    facts: () => tList("glossary", "entries.driller.facts"),
     unlock: { kind: "resource", resource: ResourcesID.driller },
-  },
-  {
-    id: "item.magicBarrier",
-    subcategory: "equipment",
-    title: "Magic Barrier",
-    lore: "An experimental dwarven runic ward forged by the scholars of AGH. Steered into position by hand, it swells into a one-way dome that lets working dwarfs in and keeps them bouncing on the vein.",
-    facts: [
-      "Launched from Stations in Pilot mode (pull sets speed, A/D steers, Space deploys)",
-      "Time locks to x1 while piloting",
-      "One-way dome (radius 8 tiles, lasts 6 h): dwarfs enter from outside and bounce off the inside",
-      "Blocked by Obsidian",
-    ],
+  }),
+  entry("item.magicBarrier", "equipment", "magicBarrier", {
+    facts: () => tList("glossary", "entries.magicBarrier.facts"),
     unlock: { kind: "resource", resource: ResourcesID.magicBarrier },
-  },
-  {
-    id: "recipe.ironBars",
-    subcategory: "smelter",
-    title: "Iron Bars",
-    lore: "Raw iron ore roasted with coal until the slag separates and clean metal pours into ingot moulds.",
-    facts: smelterFacts(RecipeID.ironBars),
+  }),
+  entry("recipe.ironBars", "smelter", "ironBars", {
+    facts: () => smelterFacts(RecipeID.ironBars),
     unlock: { kind: "resource", resource: ResourcesID.ironOre },
-  },
-  {
-    id: "recipe.concrete",
-    subcategory: "smelter",
-    title: "Concrete",
-    lore: "Crushed mountain rock kilned into sturdy binding mix for reinforcing deep shafts and camp foundations.",
-    facts: smelterFacts(RecipeID.concrete),
+  }),
+  entry("recipe.concrete", "smelter", "concrete", {
+    facts: () => smelterFacts(RecipeID.concrete),
     unlock: { kind: "resource", resource: ResourcesID.stone },
-  },
-  {
-    id: "world.kingdom",
-    subcategory: "kingdom",
-    title: "The Dwarven Kingdom",
-    lore: "Built on deep shafts, strict ledgers, and rivers of ale. Every outpost answers to the crown's auditors.",
-    startsUnlocked: true,
-  },
-  {
-    id: "world.mission",
-    subcategory: "mission",
-    title: "Our Mission",
-    lore: "Establish a self-sustaining mine around the Great Shaft, meet the quotas, and keep the crew fed with beer.",
-    startsUnlocked: true,
-  },
+  }),
+  entry("world.kingdom", "kingdom", "kingdom", { startsUnlocked: true }),
+  entry("world.mission", "mission", "mission", { startsUnlocked: true }),
 ];
 
 export const GLOSSARY_BY_ID: Record<string, GlossaryEntryData> = Object.fromEntries(
-  GLOSSARY_ENTRIES.map((entry) => [entry.id, entry]),
+  GLOSSARY_ENTRIES.map((item) => [item.id, item]),
 );

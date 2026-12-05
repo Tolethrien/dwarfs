@@ -3,6 +3,7 @@ import UINode from "@navi/node";
 import { auto } from "@navi/units";
 import { COLOR } from "@axiom/color";
 import { formatAmount, formatShortAmount, RESOURCES, ResourcesID } from "../../content/resources";
+import { t } from "../../content/locales";
 import { UI_SHEET, UI_THEME } from "../../content/ui";
 import { hudSlot } from "../hud";
 import { button, runClicked } from "../elements/button";
@@ -63,7 +64,7 @@ export default class ResourcesHud {
       }),
       this.panel,
     );
-    button(this.panel, "Storage", () => this.onOpenStorage?.(), {
+    button(this.panel, () => t("ui", "storage.title"), () => this.onOpenStorage?.(), {
       tag: "hud:storage",
       sprite: "dark",
       compact: true,
@@ -93,6 +94,12 @@ export default class ResourcesHud {
     this.pins.push(id);
     this.rebuildPins();
     return true;
+  }
+
+  public setPins(ids: readonly ResourcesID[]) {
+    this.pins.length = 0;
+    this.pins.push(...ids);
+    this.rebuildPins();
   }
 
   public togglePin(id: ResourcesID) {

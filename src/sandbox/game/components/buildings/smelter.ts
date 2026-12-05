@@ -12,6 +12,7 @@ import { CAMP_STORE } from "../../sceneData";
 import { Stock } from "../common/storage";
 import SmelterUI from "../../ui/buildings/smelter";
 import { toast } from "../../ui/elements/toast";
+import type { SaveIn, SaveOut, SavedProps } from "../../save/saveFile";
 
 // coalPerHour: kg of coal the furnace burns per game hour of work
 export const SMELTER = { coalPerHour: 6 };
@@ -53,6 +54,12 @@ export default class Smelter extends PragmaComponent {
   declare private calendar: Calendar;
   declare private window: SmelterUI;
   declare private events: GameEvents; // telemetry: order signal
+  private saved: SaveIn | undefined;
+
+  constructor(internal: InternalPCProps, props: SavedProps = {}) {
+    super(internal);
+    this.saved = props.saved;
+  }
 
   awake(): void {
     this.store = this.scene.sharedData.require(CAMP_STORE);
@@ -60,6 +67,10 @@ export default class Smelter extends PragmaComponent {
     this.calendar = this.scene.getSystem(Calendar);
     this.events = this.scene.getSystem(GameEvents); // telemetry: order signal
     this.lastTime = this.calendar.time;
+    if (this.saved) {
+      this.load(this.saved);
+      this.saved = undefined;
+    }
     this.onActorEvent("open", () => this.open());
     this.window = new SmelterUI({
       recipes: RECIPE_IDS,
@@ -86,6 +97,29 @@ export default class Smelter extends PragmaComponent {
     this.window.close();
   }
 
+  public save(out: SaveOut) {
+    out.list(this.queue, (order) => {
+      out.enumId("recipes", order.recipe);
+      out.u16(order.batches);
+      out.u16(order.done);
+      out.f64(order.progress);
+    });
+    this.input.save(out);
+    out.f64(this.fuel);
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const recipe = saved.tryEnumId("recipes");
+      const batches = saved.u16();
+      const done = saved.u16();
+      const progress = saved.f64();
+      if (recipe !== undefined) this.queue.push({ recipe: recipe, batches: batches, done: done, progress: progress });
+    });
+    this.input.load(saved);
+    this.fuel = saved.f64();
+  }
+
   public open() {
     this.window.open();
   }
@@ -100,7 +134,7 @@ export default class Smelter extends PragmaComponent {
       const order = this.queue[0];
       if (order === undefined) return;
       const recipe = RECIPES[order.recipe];
-      if (this.input.isEmpty && !this.load(order)) return;
+      if (this.input.isEmpty && !this.takeInput(order)) return;
       const rate = SMELTER.coalPerHour;
       if (rate > 0 && !this.hasFuel()) return;
       const needed = (1 - order.progress) * recipe.hours;
@@ -152,7 +186,7 @@ export default class Smelter extends PragmaComponent {
     return `Smelting ${RECIPES[order.recipe].name}`;
   }
 
-  private load(order: SmelterOrder) {
+  private takeInput(order: SmelterOrder) {
     const cost = recipeCost(order.recipe);
     if (!this.store.pay(cost, FlowID.smelterLoad, RecipeID[order.recipe])) return false; // telemetry: flow reason
     this.input.addAll(cost);

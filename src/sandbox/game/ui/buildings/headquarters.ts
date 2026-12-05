@@ -1,6 +1,7 @@
 import type UINode from "@navi/node";
 import { formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
-import { BUILDINGS, type BuildingsID } from "../../content/structures";
+import { t } from "../../content/locales";
+import { BUILDINGS, BuildingsID } from "../../content/structures";
 import type { HeadquartersLevel } from "../../components/buildings/headquarters";
 import { CALENDAR } from "../../systems/core/calendar";
 import { UI_THEME } from "../../content/ui";
@@ -45,7 +46,12 @@ export interface HeadquartersActions {
 }
 
 export default class HeadquartersUI {
-  private readonly window = new UIWindow({ kind: "docked", width: HQ_UI.width, title: "Headquarters", closeOnMove: closeOnCameraMove() });
+  private readonly window = new UIWindow({
+    kind: "docked",
+    width: HQ_UI.width,
+    title: () => BUILDINGS[BuildingsID.headquarters].name,
+    closeOnMove: closeOnCameraMove(),
+  });
 
   constructor(private readonly actions: HeadquartersActions) {}
 
@@ -65,8 +71,10 @@ export default class HeadquartersUI {
   private build(parent: UINode) {
     const level = this.actions.level();
     this.buildDirector(parent);
-    text(parent, `Mine level ${level}`);
-    text(parent, `The shaft reaches ${this.actions.shaftLimit(level)} tiles deep`, { color: UI_THEME.colors.muted });
+    text(parent, t("buildings", "headquarters.mineLevel", { level: level }));
+    text(parent, t("buildings", "headquarters.shaftDepth", { depth: this.actions.shaftLimit(level) }), {
+      color: UI_THEME.colors.muted,
+    });
     this.buildUpgrade(parent, level);
     this.buildWages(parent);
     this.buildShipment(parent);
@@ -74,7 +82,7 @@ export default class HeadquartersUI {
 
   private buildDirector(parent: UINode) {
     const line = row(parent, { align: "between" });
-    text(line, "Director: Comrade");
+    text(line, t("buildings", "headquarters.overforemanLabel"));
     const controls = row(line, { fit: true });
     const commit = (raw: string) => {
       const trimmed = raw.trim();
@@ -84,82 +92,94 @@ export default class HeadquartersUI {
       }
       this.actions.setDirector(trimmed);
       field.value = this.actions.director();
-      toast(`Director renamed to Comrade ${field.value}`, "success");
+      toast(t("buildings", "headquarters.overforemanRenamed", { name: field.value }), "success");
     };
     const field = input(controls, {
       value: this.actions.director(),
-      placeholder: "Name",
+      placeholder: t("buildings", "shared.name"),
       width: HQ_UI.nameWidth,
       maxLength: HQ_UI.nameMaxLength,
       keepOnBlur: true,
       submit: commit,
     });
-    button(controls, "Save", () => commit(field.value));
+    button(controls, t("buildings", "shared.save"), () => commit(field.value));
   }
 
   private buildUpgrade(parent: UINode, level: number) {
     const next = this.actions.next();
     if (next?.cost === undefined) {
-      text(parent, "The highest level", { color: UI_THEME.colors.muted });
+      text(parent, t("buildings", "headquarters.highestLevel"), { color: UI_THEME.colors.muted });
       return;
     }
-    const section = header(parent, `Level ${level + 1}`);
-    text(section, `The shaft reaches ${this.actions.shaftLimit(level + 1)} tiles deep`);
+    const section = header(parent, t("buildings", "headquarters.levelTitle", { level: level + 1 }));
+    text(section, t("buildings", "headquarters.shaftDepth", { depth: this.actions.shaftLimit(level + 1) }));
     const requires = next.requires ?? [];
     let missingBuilding = false;
     for (const id of requires) {
       const built = this.actions.hasBuilding(id);
       if (!built) missingBuilding = true;
-      text(section, `${built ? "OK" : "Missing"}: ${BUILDINGS[id].name}`, {
+      const prefix = built ? t("common", "buttons.ok") : t("buildings", "shared.missing");
+      text(section, `${prefix}: ${BUILDINGS[id].name}`, {
         color: built ? UI_THEME.colors.gain : UI_THEME.colors.lacking,
       });
     }
     cost(section, costEntries(next.cost, this.actions.missing(next.cost)));
     if (next.rewards) {
       const rewardRow = row(section, { fit: true });
-      text(rewardRow, "Reward:", { color: UI_THEME.colors.muted });
+      text(rewardRow, t("buildings", "shared.reward"), { color: UI_THEME.colors.muted });
       cost(rewardRow, costEntries(next.rewards, []));
     }
     button(
       section,
-      "Upgrade",
-      () => confirm(this.window, `Raise the headquarters to level ${level + 1}?`, () => this.actions.upgrade()),
+      t("common", "buttons.upgrade"),
+      () =>
+        confirm(this.window, t("buildings", "headquarters.upgradeConfirm", { level: level + 1 }), () =>
+          this.actions.upgrade(),
+        ),
       { sprite: "red", disabled: missingBuilding },
     );
   }
 
   private buildWages(parent: UINode) {
     const actions = this.actions;
-    const section = header(parent, "Daily wages");
-    text(section, `Paid to the whole crew every day at ${hourText(actions.paydayHour)}`, { color: UI_THEME.colors.muted });
+    const section = header(parent, t("buildings", "headquarters.dailyWages"));
+    text(section, t("buildings", "headquarters.wagesNote", { hour: hourText(actions.paydayHour) }), {
+      color: UI_THEME.colors.muted,
+    });
     const line = row(section, { align: "between" });
-    text(line, () => `Next payday · ${actions.crew()} dwarfs`);
-    text(line, () => `${formatAmount(ResourcesID.beer, actions.dailyWages())} beer`);
+    text(line, () => t("buildings", "headquarters.nextPayday", { count: actions.crew() }));
+    text(line, () =>
+      t("buildings", "headquarters.beerAmount", { amount: formatAmount(ResourcesID.beer, actions.dailyWages()) }),
+    );
     text(section, () => this.wagesShortText(), { color: UI_THEME.colors.lacking });
   }
 
   private wagesShortText() {
     const short = this.actions.dailyWages() - this.actions.beer();
-    return short > 0 ? `${formatAmount(ResourcesID.beer, short)} beer short — the cellar goes below zero` : "";
+    return short > 0 ? t("buildings", "headquarters.wagesShort", { amount: formatAmount(ResourcesID.beer, short) }) : "";
   }
 
   private buildShipment(parent: UINode) {
     const actions = this.actions;
-    const section = header(parent, "Stone shipment");
+    const section = header(parent, t("buildings", "headquarters.stoneShipment"));
     text(
       section,
-      `Daily at ${hourText(actions.shipmentHour)} · ${formatAmount(ResourcesID.stone, actions.shipmentStone)} stone for ${formatAmount(ResourcesID.beer, actions.shipmentBeer)} beer`,
+      t("buildings", "headquarters.shipmentRate", {
+        hour: hourText(actions.shipmentHour),
+        stone: formatAmount(ResourcesID.stone, actions.shipmentStone),
+        beer: formatAmount(ResourcesID.beer, actions.shipmentBeer),
+      }),
       { color: UI_THEME.colors.muted },
     );
     stepper(
       section,
-      "Send daily",
+      t("buildings", "headquarters.sendDaily"),
       () => formatAmount(ResourcesID.stone, actions.shipDaily()),
       (step) => actions.changeShipDaily(step),
     );
     stepper(
       section,
-      "Keep at least",
+      t("buildings", "headquarters.keepAtLeast"),
       () => formatAmount(ResourcesID.stone, actions.shipReserve()),
       (step) => actions.changeShipReserve(step),
     );
@@ -168,7 +188,10 @@ export default class HeadquartersUI {
       () => {
         const stone = actions.shippable();
         const beer = (stone * actions.shipmentBeer) / actions.shipmentStone;
-        return `Next shipment: ${formatAmount(ResourcesID.stone, stone)} (${formatAmount(ResourcesID.beer, beer)} beer)`;
+        return t("buildings", "headquarters.nextShipment", {
+          stone: formatAmount(ResourcesID.stone, stone),
+          beer: formatAmount(ResourcesID.beer, beer),
+        });
       },
       { color: UI_THEME.colors.muted },
     );

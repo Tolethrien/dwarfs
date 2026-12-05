@@ -2,6 +2,7 @@ import PragmaSystem from "@pragma/system";
 import { assert } from "@axiom/utils";
 import type Effect from "../../effects/effect";
 import GameEvents from "../core/gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 import { BASE_GEAR, BaseGearID } from "../../content/gear";
 import { MAIN_TRAITS, WORKER_TRAITS, type MainTraitsID, type WorkerTraitID } from "../../content/traits";
 
@@ -30,6 +31,38 @@ export default class Workforce extends PragmaSystem {
 
   awake(): void {
     this.events = this.scene.getSystem(GameEvents);
+    const saved = savedSection(this.scene, "workforce");
+    if (saved) this.load(saved);
+  }
+
+  public save(out: SaveOut) {
+    out.map(this.levels, (gear, level) => {
+      out.enumId("gear", gear);
+      out.u8(level);
+    });
+    out.map(this.assigned, (main, gear) => {
+      out.enumId("mainTraits", main);
+      out.enumId("gear", gear);
+    });
+    out.list(this.traits, (trait) => out.enumId("workerTraits", trait));
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const gear = saved.tryEnumId("gear");
+      const level = saved.u8();
+      if (gear !== undefined) this.levels.set(gear, level);
+    });
+    saved.readEach(() => {
+      const main = saved.tryEnumId("mainTraits");
+      const gear = saved.tryEnumId("gear");
+      if (main !== undefined && gear !== undefined) this.assigned.set(main, gear);
+    });
+    saved.readEach(() => {
+      const trait = saved.tryEnumId("workerTraits") as WorkerTraitID | undefined;
+      if (trait !== undefined) this.traits.add(trait);
+    });
+    this.collect();
   }
 
   public get assignments(): ReadonlyMap<MainTraitsID, BaseGearID> {

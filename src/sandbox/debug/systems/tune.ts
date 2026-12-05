@@ -2,6 +2,7 @@ import PragmaSystem from "@pragma/system";
 import Navi from "@navi/navi";
 import { debug } from "@debug";
 import { UI_FONTS, UI_THEME } from "../../game/content/ui";
+import { i18n, LOCALE_IDS } from "../../game/content/locales";
 import { buyPrice, MARKET, MARKET_GOODS } from "../../game/content/market";
 import { RECIPE_IDS, recipeCost, RECIPES, RecipeID } from "../../game/content/smelter";
 import { BUILD_ELEMENTS, type BuildElementID } from "../../game/content/build";
@@ -210,10 +211,30 @@ export default class TuneDebug extends PragmaSystem {
     this.workforce = this.scene.getSystem(Workforce);
     this.buffs = this.scene.getSystem(Buffs);
     this.reports();
+    this.optionsPage();
     this.crewPages();
     this.miningPages();
     this.campPages();
     this.flightPages();
+  }
+
+  private optionsPage() {
+    page("options", "general", "General", "Game options.", () => [
+      values("Options", "game.options", [
+        {
+          key: "locale",
+          label: "Language",
+          control: control.select(LOCALE_IDS),
+          get: () => i18n.getLocale(),
+          set: (value) => {
+            const locale = LOCALE_IDS.find((id) => id === value);
+            if (locale === undefined) return;
+            i18n.setLocale(locale);
+            Navi.markLayoutDirty();
+          },
+        },
+      ]),
+    ]);
   }
 
   // every dwarf's stats are summed from these: an edit makes them count again

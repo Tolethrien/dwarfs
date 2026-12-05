@@ -1,4 +1,5 @@
 import type Coroutine from "@engine/coroutines/coroutine";
+import type PragmaScene from "@pragma/scene";
 import type {
   CoroutineTime,
   CoroutineWait,
@@ -16,11 +17,12 @@ import { randomInDay, type AlarmWhen } from "../../systems/core/calendar";
 import PlayerStats from "../../systems/core/playerStats";
 import Quests from "../../systems/core/quests";
 import GameUI from "../../systems/ui/gameUI";
-import { CAMP_STORE } from "../../sceneData";
+import { CAMP_STORE, LOADED_SAVE } from "../../sceneData";
 import { QuestID } from "../quests";
 import { FlowID, ResourcesID } from "../resources";
 import { BuildingsID } from "../structures";
 import { MORALE } from "../../components/dwarfs/morale";
+import { t, tList } from "../locales";
 import { playIntro } from "./intro";
 
 // the ids go to the save, keep them stable
@@ -61,11 +63,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     when: hasResource(ResourcesID.ironOre, 20),
     *play(co, story) {
       yield* story.popup(co, {
-        title: "You've got iron ore!",
-        lines: [
-          "Ore can be smelted into iron bars.",
-          "Build a smelter in the empty cave by the shaft and smelt it there.",
-        ],
+        title: t("events", "smelterTutorial.title"),
+        lines: tList("events", "smelterTutorial.lines"),
       });
     },
   },
@@ -73,11 +72,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     when: tavernArrivals(1),
     *play(co, story) {
       yield* story.popup(co, {
-        title: "New applications!",
-        lines: [
-          "New recruits have left their applications in the tavern.",
-          "Open the tavern and check the Applications tab.",
-        ],
+        title: t("events", "tavernTutorial.title"),
+        lines: tList("events", "tavernTutorial.lines"),
       });
     },
   },
@@ -86,14 +82,15 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     after: 48,
     *play(co, story) {
       yield* story.popup(co, {
-        title: "The dwarfs have formed a trade union!",
-        lines: [
-          "Over beer in the tavern, the miners have founded the first trade union in the history of the mountain. A pick-shaped banner already hangs above the bar.",
-          "From today they demand sensible working hours, a full tankard after every shift and the right to grumble at the director. They will strike if pushed too far.",
-          `Every dwarf now has morale, from ${MORALE.min} to ${MORALE.max}. Each hour of a shift, counted from the shot, takes ${-MORALE.work}; each hour in the tavern gives back ${MORALE.tavern}.`,
-          `Below ${MORALE.tiredBelow} a dwarf becomes Tired and can't be called to work until its morale is back to ${MORALE.restedAt}. At 0 it drops its pick and goes home in the middle of the shift.`,
-          "You can see a dwarf's morale on its card.",
-        ],
+        title: t("events", "guildCollege.title"),
+        lines: tList("events", "guildCollege.lines", {
+          min: MORALE.min,
+          max: MORALE.max,
+          work: -MORALE.work,
+          tavern: MORALE.tavern,
+          tiredBelow: MORALE.tiredBelow,
+          restedAt: MORALE.restedAt,
+        }),
       });
       story.startMorale();
     },
@@ -102,11 +99,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     when: questActive(QuestID.phase1Camp),
     *play(co, story) {
       yield* story.popup(co, {
-        title: "New Directive!",
-        lines: [
-          "The Central Committee has issued your first main objective: Establish the Camp.",
-          "Open the Quests journal (or press [J]) to read the full brief and rewards, then pin it to your HUD to track your progress as you build.",
-        ],
+        title: t("events", "questsTutorial.title"),
+        lines: tList("events", "questsTutorial.lines"),
       });
       Time.setPaused(true);
       const quests = story.scene.getSystem(Quests);
@@ -116,11 +110,11 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
         steps: [
           {
             when: () => !gameUI.isOpen("quests"),
-            guides: [{ tag: "panel:quests", message: "Open Quests [J]" }],
+            guides: [{ tag: "panel:quests", message: t("events", "questsTutorial.openQuests") }],
           },
           {
             when: () => true,
-            guides: [{ tag: "quests:pin", message: "Pin this quest to your HUD" }],
+            guides: [{ tag: "quests:pin", message: t("events", "questsTutorial.pinQuest") }],
           },
         ],
       });
@@ -130,12 +124,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     at: randomInDay(2),
     *play(co, story) {
       yield* story.popup(co, {
-        title: "Blueprints from the Party: Wooden Palisade",
-        lines: [
-          "The Central Committee has forwarded engineering plans for wooden palisades.",
-          "Place them in the mine to deflect and steer flying dwarfs toward chosen veins or keep your camp tidy. Right-click while placing to rotate.",
-          "You'll find the Palisade under Other in Build Mode [Tab].",
-        ],
+        title: t("events", "palisadePlans.title"),
+        lines: tList("events", "palisadePlans.lines"),
       });
       story.scene.getSystem(PlayerStats).unlock("palisade");
     },
@@ -144,12 +134,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     at: { day: 2, hour: 9 },
     *play(co, story) {
       yield* story.popup(co, {
-        title: "Leftovers from Shaft Drilling!",
-        lines: [
-          "While clearing the bottom of the shaft, the crew found a crate left behind by the drilling team: 1 Flare and 1 spare Driller.",
-          "Launch the Flare from a station to light up the fog of war and scout distant veins, or send the Driller straight through solid rock to bore a tunnel (no resources collected).",
-          "Open any station and look under Items to try them out!",
-        ],
+        title: t("events", "shaftLeftovers.title"),
+        lines: tList("events", "shaftLeftovers.lines"),
       });
       const store = story.scene.sharedData.require(CAMP_STORE);
       store.add(ResourcesID.flare, 1, FlowID.story); // telemetry: flow reason
@@ -161,12 +147,8 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
     after: 4,
     *play(co, story) {
       yield* story.popup(co, {
-        title: "AGH Prototype: Magic Barrier!",
-        lines: [
-          "The professors at AGH have assembled their first field-test prototype of a Runic Magic Barrier and sent 1 charge down to the mine.",
-          "Launch it from a station — pull strength sets flight speed, steer with [A]/[D], and press [Space] (or hit rock) to deploy the dome.",
-          "Dwarfs can fly into the barrier from outside, but once inside they bounce off the runic wall until it burns away.",
-        ],
+        title: t("events", "aghBarrierPrototype.title"),
+        lines: tList("events", "aghBarrierPrototype.lines"),
       });
       const store = story.scene.sharedData.require(CAMP_STORE);
       store.add(ResourcesID.magicBarrier, 1, FlowID.story); // telemetry: flow reason
@@ -176,4 +158,9 @@ export const STORY_EVENTS: Record<StoryEventID, StoryEvent> = {
 
 export function isIntroEnabled() {
   return STORY_EVENTS[StoryEventID.intro].disabled !== true;
+}
+
+// a loaded game is past it: no save is made while it plays
+export function introAhead(scene: PragmaScene) {
+  return isIntroEnabled() && !scene.sharedData.has(LOADED_SAVE);
 }

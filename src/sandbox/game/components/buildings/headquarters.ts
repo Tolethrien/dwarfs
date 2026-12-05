@@ -5,6 +5,7 @@ import GameEvents from "../../systems/core/gameEvents";
 import Phases from "../../systems/core/phases";
 import { PhaseID } from "../../content/phases";
 import { FlowID, formatAmount, ResourcesID, type ResourceCost } from "../../content/resources";
+import { t } from "../../content/locales";
 import { BUILDINGS, BuildingsID, STRUCTURES } from "../../content/structures";
 import { CAMP_BUILDINGS } from "../../sceneData";
 import type Buildings from "../../systems/mine/buildings";
@@ -16,6 +17,7 @@ import Roster from "../../systems/dwarfs/roster";
 import Calendar, { type Alarm } from "../../systems/core/calendar";
 import HeadquartersUI from "../../ui/buildings/headquarters";
 import { toast } from "../../ui/elements/toast";
+import type { SaveIn, SaveOut, SavedProps } from "../../save/saveFile";
 
 // cost: to reach the level, from level 2 on
 // shaft: tiles the shaft may go below its first segment
@@ -78,6 +80,14 @@ export default class Headquarters extends PragmaComponent {
   declare private window: HeadquartersUI;
   declare private subsidy: Alarm;
   declare private shipping: Alarm;
+  // pinned on the bar the first time they come in
+  private readonly autoPin = new Set<ResourcesID>([ResourcesID.stone, ResourcesID.coal, ResourcesID.ironOre]);
+  private saved: SaveIn | undefined;
+
+  constructor(internal: InternalPCProps, props: SavedProps = {}) {
+    super(internal);
+    this.saved = props.saved;
+  }
 
   awake(): void {
     this.hud = new ResourcesHud((id) => this.store.get(id), () => this.storageUI.toggle());
@@ -90,7 +100,11 @@ export default class Headquarters extends PragmaComponent {
     });
     this.buildings = this.scene.sharedData.require(CAMP_BUILDINGS);
     this.events = this.scene.getSystem(GameEvents);
-    const autoPin = new Set<ResourcesID>([ResourcesID.stone, ResourcesID.coal, ResourcesID.ironOre]);
+    if (this.saved) {
+      this.load(this.saved);
+      this.saved = undefined;
+    }
+    const autoPin = this.autoPin;
     for (const id of this.hud.pinned) autoPin.delete(id);
     if (autoPin.size > 0) {
       const onResource = (change: ResourceChange) => {
@@ -159,6 +173,31 @@ export default class Headquarters extends PragmaComponent {
     this.window.close();
   }
 
+  public save(out: SaveOut) {
+    out.u8(this.level);
+    out.u32(this.shipment.daily);
+    out.u32(this.shipment.reserve);
+    out.list(this.hud.pinned, (id) => out.enumId("resources", id));
+    out.list(this.autoPin, (id) => out.enumId("resources", id));
+  }
+
+  private load(saved: SaveIn) {
+    this.level = saved.u8();
+    this.shipment.daily = saved.u32();
+    this.shipment.reserve = saved.u32();
+    const pins: ResourcesID[] = [];
+    saved.readEach(() => {
+      const id = saved.tryEnumId("resources");
+      if (id !== undefined) pins.push(id);
+    });
+    this.hud.setPins(pins);
+    this.autoPin.clear();
+    saved.readEach(() => {
+      const id = saved.tryEnumId("resources");
+      if (id !== undefined) this.autoPin.add(id);
+    });
+  }
+
   private get store() {
     const storage = this.getSibling(Storage);
     assert(storage !== undefined, `Headquarters needs Storage on actor: ${this.actor.ID.description}`);
@@ -191,7 +230,10 @@ export default class Headquarters extends PragmaComponent {
     if (!this.store.pay({ [ResourcesID.stone]: stone }, FlowID.stoneShipment)) return; // telemetry: flow reason
     this.store.add(ResourcesID.beer, beer, FlowID.stoneShipment); // telemetry: flow reason
     toast(
-      `Shipped ${formatAmount(ResourcesID.stone, stone)} stone for ${formatAmount(ResourcesID.beer, beer)} beer`,
+      t("buildings", "headquarters.shippedToast", {
+        stone: formatAmount(ResourcesID.stone, stone),
+        beer: formatAmount(ResourcesID.beer, beer),
+      }),
       "success",
     );
     this.events.headquarters.shipped.emit({ stone: stone, beer: beer });
@@ -205,8 +247,8 @@ export default class Headquarters extends PragmaComponent {
     this.store.add(ResourcesID.beer, topUp, FlowID.bailout); // telemetry: flow reason
     this.events.inbox.push.emit({
       kind: "important",
-      title: `The Party covers your wages: ${formatAmount(ResourcesID.beer, topUp)} beer`,
-      body: "The morning wages emptied the cellar. The Central Committee sends a barrel this time — the outpost is expected to stand on its own once Phase 2 begins.",
+      title: t("buildings", "headquarters.bailoutTitle", { beer: formatAmount(ResourcesID.beer, topUp) }),
+      body: t("buildings", "headquarters.bailoutBody"),
     });
   }
 
@@ -215,16 +257,21 @@ export default class Headquarters extends PragmaComponent {
     if (next?.cost === undefined) return;
     const missingBuildings = (next.requires ?? []).filter((id) => !this.buildings.isStanding(id));
     if (missingBuildings.length > 0) {
-      toast(`Requires: ${missingBuildings.map((id) => BUILDINGS[id].name).join(", ")}`, "error");
+      toast(
+        t("buildings", "headquarters.requiresBuildings", {
+          list: missingBuildings.map((id) => BUILDINGS[id].name).join(", "),
+        }),
+        "error",
+      );
       return;
     }
     if (!this.store.pay(next.cost, FlowID.hqUpgrade)) { // telemetry: flow reason
-      toast("Not enough resources", "error");
+      toast(t("buildings", "headquarters.notEnoughResources"), "error");
       return;
     }
     if (next.rewards) this.store.addAll(next.rewards, FlowID.hqReward); // telemetry: flow reason
     this.level++;
-    toast(`The mine is level ${this.level} now`, "success");
+    toast(t("buildings", "headquarters.mineLevelNow", { level: this.level }), "success");
     this.window.close();
     this.events.headquarters.upgraded.emit(this.level);
   }

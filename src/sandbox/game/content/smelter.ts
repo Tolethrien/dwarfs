@@ -1,5 +1,6 @@
 import { always } from "../drops/always";
 import type { ResourceDrop } from "../drops/resources";
+import { t } from "./locales";
 import { ResourcesID, type ResourceCost } from "./resources";
 
 export enum RecipeID {
@@ -17,13 +18,17 @@ export interface RecipeData {
 
 export const RECIPES: Record<RecipeID, RecipeData> = {
   [RecipeID.ironBars]: {
-    name: "Iron bars",
+    get name() {
+      return t("content", "recipes.ironBars");
+    },
     input: { [ResourcesID.ironOre]: 4 },
     hours: 0.1,
     output: always(ResourcesID.ironBars, 1),
   },
   [RecipeID.concrete]: {
-    name: "Concrete",
+    get name() {
+      return t("content", "recipes.concrete");
+    },
     input: { [ResourcesID.stone]: 2 },
     hours: 0.05,
     output: always(ResourcesID.concrete, 1),

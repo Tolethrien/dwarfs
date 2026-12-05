@@ -20,6 +20,7 @@ import type { QuestsSignals } from "./quests";
 import type { BallsSignals } from "../world/ballPhysics";
 import type { SmelterSignals } from "../../components/buildings/smelter";
 import type { AghSignals } from "../../components/buildings/agh";
+import type { StorySignals } from "./storyEvents";
 
 // only the owner of a group emits on it, everyone else just connects
 export default class GameEvents extends PragmaSystem {
@@ -77,6 +78,9 @@ export default class GameEvents extends PragmaSystem {
   };
   public readonly phase: PhasesSignals = {
     changed: new Signal(),
+  };
+  public readonly story: StorySignals = {
+    ended: new Signal(),
   };
   public readonly quests: QuestsSignals = {
     activated: new Signal(),

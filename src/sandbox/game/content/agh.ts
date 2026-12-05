@@ -1,6 +1,7 @@
 import type Condition from "../conditions/condition";
 import { hasPlan } from "../conditions/hasPlan";
 import { BASE_GEAR, BaseGearID } from "./gear";
+import { t } from "./locales";
 import { ResourcesID, type ResourceCost } from "./resources";
 import type PlayerStats from "../systems/core/playerStats";
 import type Workforce from "../systems/dwarfs/workforce";
@@ -16,9 +17,21 @@ export interface AghCategoryData {
 }
 
 export const AGH_CATEGORIES: Record<AghCategoryID, AghCategoryData> = {
-  [AghCategoryID.roster]: { title: "Roster" },
-  [AghCategoryID.transport]: { title: "Transport" },
-  [AghCategoryID.buildings]: { title: "Buildings" },
+  [AghCategoryID.roster]: {
+    get title() {
+      return t("content", "aghCategories.roster");
+    },
+  },
+  [AghCategoryID.transport]: {
+    get title() {
+      return t("content", "aghCategories.transport");
+    },
+  },
+  [AghCategoryID.buildings]: {
+    get title() {
+      return t("content", "aghCategories.buildings");
+    },
+  },
 };
 
 // Object.keys gives enum numbers as strings
@@ -51,11 +64,20 @@ export interface AghUpgradeData {
   levels: AghUpgradeLevel[];
 }
 
-function gearLevel(gear: BaseGearID, level: number, title: string, cost: ResourceCost): AghUpgradeLevel {
-  const stats = BASE_GEAR[gear].levels[level - 1].map((effect) => effect.describe()).join(", ");
+function gearLevel(
+  gear: BaseGearID,
+  level: number,
+  titleKey: "aghUpgrades.miningGear1" | "aghUpgrades.miningGear2" | "aghUpgrades.miningGear3",
+  cost: ResourceCost,
+): AghUpgradeLevel {
   return {
-    title: title,
-    description: `${BASE_GEAR[gear].name} Lv.${level} (${stats})`,
+    get title() {
+      return t("content", titleKey);
+    },
+    get description() {
+      const stats = BASE_GEAR[gear].levels[level - 1].map((effect) => effect.describe()).join(", ");
+      return t("content", "aghUpgrades.gearLevelDesc", { name: BASE_GEAR[gear].name, level: level, stats: stats });
+    },
     cost: cost,
     apply: (ctx) => {
       ctx.workforce.setLevel(gear, level);
@@ -69,8 +91,12 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
     category: AghCategoryID.roster,
     levels: [
       {
-        title: "Miner",
-        description: "Miners start showing up among the tavern's applications.",
+        get title() {
+          return t("content", "aghUpgrades.miner.title");
+        },
+        get description() {
+          return t("content", "aghUpgrades.miner.description");
+        },
         cost: { [ResourcesID.beer]: 15 },
         apply: (ctx) => {
           ctx.playerStats.unlock("miner");
@@ -83,8 +109,12 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
     category: AghCategoryID.roster,
     levels: [
       {
-        title: "Pyro",
-        description: "Pyros start showing up among the tavern's applications.",
+        get title() {
+          return t("content", "aghUpgrades.pyro.title");
+        },
+        get description() {
+          return t("content", "aghUpgrades.pyro.description");
+        },
         cost: { [ResourcesID.beer]: 25 },
         apply: (ctx) => {
           ctx.playerStats.unlock("pyro");
@@ -96,17 +126,21 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
   [AghUpgradeID.miningGear]: {
     category: AghCategoryID.roster,
     levels: [
-      gearLevel(BaseGearID.mining, 1, "Mining Gear I", { [ResourcesID.ironBars]: 3, [ResourcesID.coal]: 10 }),
-      gearLevel(BaseGearID.mining, 2, "Mining Gear II", { [ResourcesID.ironBars]: 6, [ResourcesID.coal]: 20 }),
-      gearLevel(BaseGearID.mining, 3, "Mining Gear III", { [ResourcesID.ironBars]: 10, [ResourcesID.coal]: 30 }),
+      gearLevel(BaseGearID.mining, 1, "aghUpgrades.miningGear1", { [ResourcesID.ironBars]: 3, [ResourcesID.coal]: 10 }),
+      gearLevel(BaseGearID.mining, 2, "aghUpgrades.miningGear2", { [ResourcesID.ironBars]: 6, [ResourcesID.coal]: 20 }),
+      gearLevel(BaseGearID.mining, 3, "aghUpgrades.miningGear3", { [ResourcesID.ironBars]: 10, [ResourcesID.coal]: 30 }),
     ],
   },
   [AghUpgradeID.railway]: {
     category: AghCategoryID.transport,
     levels: [
       {
-        title: "Mining Stations",
-        description: "Unlocks side mining stations in the Transport build category.",
+        get title() {
+          return t("content", "aghUpgrades.railway.title");
+        },
+        get description() {
+          return t("content", "aghUpgrades.railway.description");
+        },
         cost: { [ResourcesID.stone]: 80, [ResourcesID.ironBars]: 2 },
         apply: (ctx) => ctx.playerStats.unlock("station"),
       },
@@ -114,11 +148,15 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
   },
   [AghUpgradeID.metalPalisade]: {
     category: AghCategoryID.buildings,
-    requires: hasPlan("palisade", "Requires wooden palisade plans"),
+    requires: hasPlan("palisade", () => t("content", "requirements.woodenPalisadePlans")),
     levels: [
       {
-        title: "Reinforced Palisade",
-        description: "Unlocks the metal palisade (length 6, withstands 500 hits).",
+        get title() {
+          return t("content", "aghUpgrades.metalPalisade.title");
+        },
+        get description() {
+          return t("content", "aghUpgrades.metalPalisade.description");
+        },
         cost: { [ResourcesID.ironBars]: 2, [ResourcesID.stone]: 20 },
         apply: (ctx) => ctx.playerStats.unlock("metalPalisade"),
       },
@@ -126,11 +164,15 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
   },
   [AghUpgradeID.oneWayPalisade]: {
     category: AghCategoryID.buildings,
-    requires: hasPlan("palisade", "Requires wooden palisade plans"),
+    requires: hasPlan("palisade", () => t("content", "requirements.woodenPalisadePlans")),
     levels: [
       {
-        title: "One-Way Palisades",
-        description: "Unlocks a one-way version of each palisade: balls pass in the arrow direction and bounce back from the other side.",
+        get title() {
+          return t("content", "aghUpgrades.oneWayPalisade.title");
+        },
+        get description() {
+          return t("content", "aghUpgrades.oneWayPalisade.description");
+        },
         cost: { [ResourcesID.ironBars]: 1, [ResourcesID.stone]: 20 },
         apply: (ctx) => ctx.playerStats.unlock("oneWayPalisade"),
       },

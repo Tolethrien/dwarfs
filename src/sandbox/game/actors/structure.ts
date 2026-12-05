@@ -6,8 +6,11 @@ import BuildFootprint from "../components/structures/buildFootprint";
 import Durability from "../components/structures/durability";
 import RectLook, { type RectLookStyle } from "../components/structures/rectLook";
 import SolidBody from "../components/structures/solidBody";
+import type { BuildElementID } from "../content/build";
+import type { SaveIn, SaveOut } from "../save/saveFile";
 
 export interface StructureProps {
+  element: BuildElementID;
   name: string;
   rect: Rect;
   layer?: BuildLayer;
@@ -21,10 +24,14 @@ export interface StructureProps {
 
 export default class Structure extends PragmaActor {
   public readonly name: string;
+  public readonly element: BuildElementID;
+  private readonly rect: Rect;
 
   constructor(props: StructureProps) {
     super();
     this.name = props.name;
+    this.element = props.element;
+    this.rect = props.rect;
     this.transform.teleport(props.rect.x, props.rect.y);
     const returnCost = props.returnCost;
     this.addComponent(BuildFootprint, {
@@ -51,5 +58,24 @@ export default class Structure extends PragmaActor {
     if (props.solid) this.addComponent(SolidBody, { rect: props.rect, oneWay: props.oneWay, kind: props.name }); // telemetry: body kind
     if (props.hp !== undefined) this.addComponent(Durability, { maxHp: props.hp });
     if (props.look !== undefined) this.addComponent(RectLook, { rect: props.rect, look: props.look, oneWay: props.oneWay });
+  }
+
+  public save(out: SaveOut) {
+    out.enumId("buildElements", this.element);
+    out.f64(this.rect.x);
+    out.f64(this.rect.y);
+    out.f64(this.rect.w);
+    out.f64(this.rect.h);
+    out.f64(this.rect.rotation ?? 0);
+    out.optional(this.getComponent(Durability)?.hp);
+  }
+
+  // the element and its rect, enough to make it again from the build table
+  public static read(saved: SaveIn) {
+    return {
+      element: saved.enumId("buildElements"),
+      rect: { x: saved.f64(), y: saved.f64(), w: saved.f64(), h: saved.f64(), rotation: saved.f64() },
+      hp: saved.optional(),
+    };
   }
 }

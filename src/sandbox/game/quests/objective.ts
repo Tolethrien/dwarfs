@@ -2,6 +2,7 @@ import type PragmaScene from "@pragma/scene";
 import type { Signal } from "@axiom/events";
 import type Condition from "../conditions/condition";
 import { BlocksID } from "../content/blocks";
+import { t } from "../content/locales";
 import { FlowID, formatAmount, RESOURCES, type ResourcesID } from "../content/resources";
 import { CAMP_STORE } from "../sceneData";
 import Conditions from "../systems/core/conditions";
@@ -20,6 +21,9 @@ export interface ObjectiveState {
   progress?(): ObjectiveProgress;
   consume?(): boolean;
   dispose?(): void;
+  // what it counted itself, for the save; the rest reads the game anew
+  save?(): number;
+  restore?(value: number): void;
 }
 
 export interface ObjectiveDef {
@@ -27,14 +31,24 @@ export interface ObjectiveDef {
   create(scene: PragmaScene, onChange: () => void): ObjectiveState;
 }
 
-export function conditionObjective(label: string, condition: Condition): ObjectiveDef {
+type LabelSource = string | (() => string);
+
+function readLabel(label: LabelSource) {
+  return typeof label === "function" ? label() : label;
+}
+
+export function conditionObjective(label: LabelSource, condition: Condition): ObjectiveDef {
   return {
-    label: label,
+    get label() {
+      return readLabel(label);
+    },
     create(scene, onChange) {
       const conditions = scene.getSystem(Conditions);
       const stop = conditions.watch(condition, () => onChange());
       return {
-        label: label,
+        get label() {
+          return readLabel(label);
+        },
         isMet: () => conditions.isMet(condition),
         dispose: stop,
       };
@@ -42,10 +56,15 @@ export function conditionObjective(label: string, condition: Condition): Objecti
   };
 }
 
-export function deliverObjective(resource: ResourcesID, amount: number, label?: string): ObjectiveDef {
-  const title = label ?? `Deliver ${formatAmount(resource, amount)} ${RESOURCES[resource].name}`;
+export function deliverObjective(resource: ResourcesID, amount: number, label?: LabelSource): ObjectiveDef {
+  const resolveTitle = () =>
+    label !== undefined
+      ? readLabel(label)
+      : t("quests", "objectives.deliver", { amount: formatAmount(resource, amount), resource: RESOURCES[resource].name });
   return {
-    label: title,
+    get label() {
+      return resolveTitle();
+    },
     create(scene, onChange) {
       const store = scene.sharedData.require(CAMP_STORE);
       const events = scene.getSystem(GameEvents);
@@ -54,7 +73,9 @@ export function deliverObjective(resource: ResourcesID, amount: number, label?: 
       };
       events.resources.changed.connect(listener);
       return {
-        label: title,
+        get label() {
+          return resolveTitle();
+        },
         consumes: true,
         isMet: () => store.get(resource) >= amount,
         progress: () => {
@@ -73,13 +94,15 @@ export function deliverObjective(resource: ResourcesID, amount: number, label?: 
 }
 
 export function countObjective<T>(
-  label: string,
+  label: LabelSource,
   target: number,
   signalOf: (events: GameEvents) => Signal<T>,
   countOf: (data: T) => number = () => 1,
 ): ObjectiveDef {
   return {
-    label: label,
+    get label() {
+      return readLabel(label);
+    },
     create(scene, onChange) {
       const signal = signalOf(scene.getSystem(GameEvents));
       let count = 0;
@@ -92,21 +115,26 @@ export function countObjective<T>(
       };
       signal.connect(listener);
       return {
-        label: label,
+        get label() {
+          return readLabel(label);
+        },
         isMet: () => count >= target,
         progress: () => ({ current: count, target: target }),
+        save: () => count,
+        restore: (value) => (count = value),
         dispose: () => signal.disconnect(listener),
       };
     },
   };
 }
 
-export function mineObjective(block: BlocksID, amount: number, label?: string): ObjectiveDef {
+export function mineObjective(block: BlocksID, amount: number, label?: LabelSource): ObjectiveDef {
   const raw = BlocksID[block] ?? String(block);
   const name = raw.charAt(0).toUpperCase() + raw.slice(1);
-  const title = label ?? `Mine ${amount} ${name}`;
+  const resolveTitle = () =>
+    label !== undefined ? readLabel(label) : t("quests", "objectives.mine", { amount: amount, block: name });
   return countObjective(
-    title,
+    resolveTitle,
     amount,
     (events) => events.terrain.mined,
     (struck) => (struck.type === block ? 1 : 0),

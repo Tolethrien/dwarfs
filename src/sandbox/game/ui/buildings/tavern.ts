@@ -4,8 +4,10 @@ import { assert } from "@axiom/utils";
 import type Dwarf from "../../actors/dwarf";
 import LayeredSprite from "../../components/common/layeredSprite";
 import Traits from "../../components/dwarfs/traits";
-import { MainTraitsID } from "../../content/traits";
+import { MAIN_TRAITS } from "../../content/traits";
+import { t } from "../../content/locales";
 import type { ResourceCost, ResourcesID } from "../../content/resources";
+import { BUILDINGS, BuildingsID } from "../../content/structures";
 import { UI_THEME } from "../../content/ui";
 import { CALENDAR } from "../../systems/core/calendar";
 import { closeOnCameraMove, UIWindow } from "../elements/window";
@@ -42,7 +44,7 @@ export default class TavernUI {
     kind: "docked",
     width: TAVERN_UI.width,
     height: TAVERN_UI.height,
-    title: "Tavern",
+    title: () => BUILDINGS[BuildingsID.tavern].name,
     paper: true,
     closeOnMove: closeOnCameraMove(),
   });
@@ -84,17 +86,22 @@ export default class TavernUI {
 
   private buildApplications(parent: UINode) {
     const actions = this.actions;
-    const section = header(parent, () => `Applications ${actions.applications().length}/${actions.limit}`, true, false);
+    const section = header(
+      parent,
+      () => t("buildings", "tavern.applicationsTitle", { count: actions.applications().length, limit: actions.limit }),
+      true,
+      false,
+    );
     text(section, () => this.arrivalText(), { color: UI_THEME.paper.inkMuted });
     const columns = TAVERN_UI.applications;
     this.list = table(
       section,
       [
         { title: "", width: columns.look },
-        { title: "Name", width: columns.name },
-        { title: "Class", width: columns.type },
-        { title: "L/day", width: columns.wage, align: "end" },
-        { title: "Leaves", width: columns.expires, align: "end" },
+        { title: t("buildings", "tavern.columns.name"), width: columns.name },
+        { title: t("buildings", "tavern.columns.class"), width: columns.type },
+        { title: t("buildings", "tavern.columns.wage"), width: columns.wage, align: "end" },
+        { title: t("buildings", "tavern.columns.leaves"), width: columns.expires, align: "end" },
         { title: "", width: columns.offer, align: "end" },
       ],
       { height: TAVERN_UI.listHeight, paper: true },
@@ -104,22 +111,22 @@ export default class TavernUI {
 
   private arrivalText() {
     const actions = this.actions;
-    if (actions.applications().length >= actions.limit) return "The list is full, nobody new comes";
-    return `${actions.perDay} new every day at ${hourText(actions.arrivalHour)}`;
+    if (actions.applications().length >= actions.limit) return t("buildings", "tavern.listFull");
+    return t("buildings", "tavern.arrivalsDaily", { count: actions.perDay, hour: hourText(actions.arrivalHour) });
   }
 
   private fillApplications() {
     const list = this.startList();
     const applications = this.actions.applications();
     if (applications.length === 0) {
-      list.row(["", "Nobody waits"]);
+      list.row(["", t("buildings", "tavern.nobodyWaits")]);
       return;
     }
     for (const dwarf of applications)
       list.row([
         { build: (cell) => portrait(cell, layersOf(dwarf)) },
         dwarf.name,
-        MainTraitsID[traitsOf(dwarf).main],
+        MAIN_TRAITS[traitsOf(dwarf).main].name,
         `${roundOne(this.actions.dailyWage(dwarf))}`,
         () => {
           const hours = this.actions.expiresIn(dwarf);
@@ -133,8 +140,8 @@ export default class TavernUI {
     const offer = row(cell, { fit: true });
     const price = this.actions.hireCost(dwarf);
     cost(offer, costEntries(price, this.actions.lacking(price)), true);
-    button(offer, "Hire", () => this.actions.hire(dwarf), { tag: "tavern:hire", sprite: "red" });
-    button(offer, "Dismiss", () => this.actions.dismiss(dwarf), { sprite: "dark" });
+    button(offer, t("common", "buttons.hire"), () => this.actions.hire(dwarf), { tag: "tavern:hire", sprite: "red" });
+    button(offer, t("common", "buttons.dismiss"), () => this.actions.dismiss(dwarf), { sprite: "dark" });
   }
 
   private startList() {

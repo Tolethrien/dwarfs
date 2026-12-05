@@ -10,6 +10,8 @@ import {
   type AghUpgradeLevel,
 } from "../../content/agh";
 import type { ResourceCost, ResourcesID } from "../../content/resources";
+import { t } from "../../content/locales";
+import { BUILDINGS, BuildingsID } from "../../content/structures";
 import { UI_THEME } from "../../content/ui";
 import { closeOnCameraMove, UIWindow } from "../elements/window";
 import { button } from "../elements/button";
@@ -26,10 +28,12 @@ const AGH_UI = {
   height: 360,
 };
 
-const TABS: TabItem<AghCategoryID>[] = AGH_CATEGORY_IDS.map((id) => ({
-  id: id,
-  title: AGH_CATEGORIES[id].title,
-}));
+function aghTabs(): TabItem<AghCategoryID>[] {
+  return AGH_CATEGORY_IDS.map((id) => ({
+    id: id,
+    title: AGH_CATEGORIES[id].title,
+  }));
+}
 
 export interface AghActions {
   connected: () => boolean;
@@ -46,7 +50,7 @@ export default class AghUI {
     kind: "docked",
     width: AGH_UI.width,
     height: AGH_UI.height,
-    title: "AGH",
+    title: () => BUILDINGS[BuildingsID.agh].name,
     closeOnMove: closeOnCameraMove(),
   });
   private tab: AghCategoryID = AghCategoryID.roster;
@@ -90,17 +94,17 @@ export default class AghUI {
 
   private showTab() {
     Navi.clear(this.tabBar);
-    tabs(this.tabBar, TABS, this.tab, (tab) => this.pick(tab));
+    tabs(this.tabBar, aghTabs(), this.tab, (tab) => this.pick(tab));
     Navi.clear(this.body);
     this.shownLacking = this.lackingKey();
     if (!this.actions.connected()) {
-      text(this.body, "Not connected to the network — connect this building to the shaft with rails", {
+      text(this.body, t("buildings", "shared.notConnected"), {
         color: UI_THEME.colors.lacking,
       });
     }
     const list = upgradesIn(this.tab);
     if (list.length === 0) {
-      text(this.body, "Nothing to research here yet", { color: UI_THEME.colors.muted });
+      text(this.body, t("buildings", "agh.nothingToResearch"), { color: UI_THEME.colors.muted });
       return;
     }
     for (const id of list) this.buildUpgrade(this.body, id);
@@ -136,12 +140,12 @@ export default class AghUI {
   private askUpgrade(id: AghUpgradeID, level: AghUpgradeLevel) {
     confirm(
       this.window,
-      `Research ${level.title}?`,
+      t("buildings", "agh.confirmQuestion", { title: level.title }),
       () => {
         if (this.actions.upgrade(id)) this.showTab();
       },
       {
-        title: "Confirm research",
+        title: t("buildings", "agh.confirmTitle"),
         details: (content) => {
           paragraph(content, level.description);
           cost(content, costEntries(level.cost, this.actions.lacking(level.cost)), false);

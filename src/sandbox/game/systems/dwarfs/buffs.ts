@@ -5,6 +5,7 @@ import { BUFFS, type BuffID } from "../../content/buffs";
 import BuffBarUI from "../../ui/hud/buffBar";
 import Calendar from "../core/calendar";
 import GameEvents from "../core/gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 // the buffs working now and the game hours each has left, summed once for every dwarf: the dwarfs
 // (most of them out of the scene) read the sum on every stat read; with a timed buff working it is
@@ -26,6 +27,23 @@ export default class Buffs extends PragmaSystem {
     this.events = this.scene.getSystem(GameEvents);
     this.lastTime = this.calendar.time;
     this.bar = new BuffBarUI(this);
+    const saved = savedSection(this.scene, "buffs");
+    if (saved) this.load(saved);
+  }
+
+  public save(out: SaveOut) {
+    out.map(this.active, (id, left) => {
+      out.enumId("buffs", id);
+      out.f64(left);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const id = saved.tryEnumId("buffs") as BuffID | undefined;
+      const left = saved.f64();
+      if (id !== undefined) this.active.set(id, left);
+    });
   }
 
   update(): void {

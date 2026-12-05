@@ -15,6 +15,7 @@ import Traits from "../../components/dwarfs/traits";
 import { SPECIAL_BEERS } from "../../content/beers";
 import { BASE_GEAR, BaseGearID, GEAR_SLOT_NAMES, ITEMS } from "../../content/gear";
 import { FOREMAN_TRAIT, MAIN_TRAITS, TRAITS, TraitsID, WORKER_TRAITS, type TraitData } from "../../content/traits";
+import { t } from "../../content/locales";
 import { UI_THEME } from "../../content/ui";
 import { CALENDAR } from "../../systems/core/calendar";
 import type GameUI from "../../systems/ui/gameUI";
@@ -36,6 +37,32 @@ import { toast } from "../elements/toast";
 import { tooltip } from "../elements/tooltip";
 import type { UIWindow } from "../elements/window";
 
+function crewColumns(): TableColumn[] {
+  return [
+    { title: "", width: 32 },
+    { title: t("ui", "crew.columns.name"), width: 130 },
+    { title: t("ui", "crew.columns.class"), width: 96 },
+    { title: t("ui", "crew.columns.state"), width: 148 },
+    { title: t("ui", "crew.columns.shift"), width: 52, align: "end" },
+    { title: t("ui", "crew.columns.hours"), width: 52, align: "end" },
+    { title: t("ui", "crew.columns.dmg"), width: 52, align: "end" },
+    { title: t("ui", "crew.columns.spd"), width: 48, align: "end" },
+    { title: t("ui", "crew.columns.wage"), width: 54, align: "end" },
+    { title: t("ui", "crew.columns.morale"), width: 84, align: "center" },
+    { title: t("ui", "crew.columns.traits"), width: 134 },
+    { title: t("ui", "crew.columns.gearBeer"), width: 116 },
+    { title: "", width: 112, align: "end" },
+  ];
+}
+
+function assignColumns(): TableColumn[] {
+  return [
+    { title: t("ui", "crew.columns.class"), width: 160 },
+    { title: t("ui", "crew.columns.gear"), width: 240 },
+    { title: t("ui", "crew.columns.effects"), width: 420 },
+  ];
+}
+
 const CREW_UI = {
   height: 660,
   controlsHeight: 40,
@@ -44,26 +71,6 @@ const CREW_UI = {
   moraleWidth: 84,
   chipPadding: { top: 2, right: 5, bottom: 2, left: 5 },
   chipTextSize: 11,
-  columns: [
-    { title: "", width: 32 },
-    { title: "Name", width: 130 },
-    { title: "Class", width: 96 },
-    { title: "State", width: 148 },
-    { title: "Shift", width: 52, align: "end" },
-    { title: "Hours", width: 52, align: "end" },
-    { title: "DMG", width: 52, align: "end" },
-    { title: "SPD", width: 48, align: "end" },
-    { title: "L/day", width: 54, align: "end" },
-    { title: "Morale", width: 84, align: "center" },
-    { title: "Traits", width: 134 },
-    { title: "Gear / Beer", width: 116 },
-    { title: "", width: 112, align: "end" },
-  ] as TableColumn[],
-  assignColumns: [
-    { title: "Class", width: 160 },
-    { title: "Gear", width: 240 },
-    { title: "Effects", width: 420 },
-  ] as TableColumn[],
   assignDropdownWidth: 220,
 };
 
@@ -73,31 +80,27 @@ const BASE_GEAR_IDS = Object.keys(BASE_GEAR).map(Number) as BaseGearID[];
 type CrewTab = "all" | "working" | "tavern" | "tired" | "assign";
 type SortKey = "name" | "damage" | "speed" | "wage" | "morale" | "hours" | "state";
 
-const TABS: TabItem<CrewTab>[] = [
-  { id: "all", title: "All" },
-  { id: "working", title: "Working" },
-  { id: "tavern", title: "Tavern" },
-  { id: "tired", title: "Tired" },
-  { id: "assign", title: "Assign" },
-];
+function crewTabs(): TabItem<CrewTab>[] {
+  return [
+    { id: "all", title: t("ui", "crew.tabs.all") },
+    { id: "working", title: t("ui", "crew.tabs.working") },
+    { id: "tavern", title: t("ui", "crew.tabs.tavern") },
+    { id: "tired", title: t("ui", "crew.tabs.tired") },
+    { id: "assign", title: t("ui", "crew.tabs.assign") },
+  ];
+}
 
-const SORT_ITEMS: { id: SortKey; title: string }[] = [
-  { id: "name", title: "Sort: Name" },
-  { id: "damage", title: "Sort: DMG" },
-  { id: "speed", title: "Sort: SPD" },
-  { id: "wage", title: "Sort: Wage" },
-  { id: "morale", title: "Sort: Morale" },
-  { id: "hours", title: "Sort: Hours" },
-  { id: "state", title: "Sort: State" },
-];
-
-const STATE_LABELS: Record<DwarfState, string> = {
-  tavern: "Tavern",
-  travelling: "On the way",
-  waiting: "Waiting",
-  working: "Working",
-  returning: "Returning",
-};
+function sortItems(): { id: SortKey; title: string }[] {
+  return [
+    { id: "name", title: t("ui", "crew.sort.name") },
+    { id: "damage", title: t("ui", "crew.sort.damage") },
+    { id: "speed", title: t("ui", "crew.sort.speed") },
+    { id: "wage", title: t("ui", "crew.sort.wage") },
+    { id: "morale", title: t("ui", "crew.sort.morale") },
+    { id: "hours", title: t("ui", "crew.sort.hours") },
+    { id: "state", title: t("ui", "crew.sort.state") },
+  ];
+}
 
 const STATE_ORDER: Record<DwarfState, number> = {
   working: 0,
@@ -123,7 +126,7 @@ function shortCode(name: string) {
 }
 
 function describeTrait(data: TraitData, hours?: number) {
-  const heading = hours === undefined ? data.name : `${data.name} (${hours}h left)`;
+  const heading = hours === undefined ? data.name : t("ui", "crew.hoursLeft", { name: data.name, hours: hours });
   const parts = [heading, data.description];
   for (const effect of data.effects) parts.push(`• ${effect.describe()}`);
   return parts.join("\n");
@@ -168,7 +171,8 @@ function seniorityOf(dwarf: Dwarf) {
 function stateText(roster: Roster, dwarf: Dwarf) {
   const state = roster.stateOf(dwarf);
   const station = roster.stationOf(dwarf);
-  return station ? `${STATE_LABELS[state]} · ${station.name}` : STATE_LABELS[state];
+  const label = t("ui", `crew.states.${state}`);
+  return station ? `${label} · ${station.name}` : label;
 }
 
 function gearSummary(dwarf: Dwarf) {
@@ -178,13 +182,13 @@ function gearSummary(dwarf: Dwarf) {
   if (traits.foreman) {
     const equipment = dwarf.getComponent(Equipment);
     assert(equipment !== undefined, `Foreman ${dwarf.name} has no Equipment`);
-    return `${equipment.list.size}/4 items${beer}`;
+    return `${t("ui", "crew.itemsCount", { count: equipment.list.size })}${beer}`;
   }
   const outfit = dwarf.getComponent(Outfit);
   assert(outfit !== undefined, `Worker ${dwarf.name} has no Outfit`);
   const worn = outfit.worn;
-  if (!worn) return `None${beer}`;
-  return `${BASE_GEAR[worn.gear].name.replace(" Gear", "")} L${worn.level}${beer}`;
+  if (!worn) return `${t("common", "labels.none")}${beer}`;
+  return `${BASE_GEAR[worn.gear].name} L${worn.level}${beer}`;
 }
 
 function gearTooltip(dwarf: Dwarf) {
@@ -193,7 +197,7 @@ function gearTooltip(dwarf: Dwarf) {
   if (traits.foreman) {
     const equipment = dwarf.getComponent(Equipment);
     assert(equipment !== undefined, `Foreman ${dwarf.name} has no Equipment`);
-    if (equipment.list.size === 0) lines.push("No items equipped");
+    if (equipment.list.size === 0) lines.push(t("ui", "crew.noItemsEquipped"));
     for (const [slot, itemId] of equipment.list) {
       const item = ITEMS[itemId];
       lines.push(`${GEAR_SLOT_NAMES[slot]}: ${item.name}`);
@@ -203,17 +207,17 @@ function gearTooltip(dwarf: Dwarf) {
     const outfit = dwarf.getComponent(Outfit);
     assert(outfit !== undefined, `Worker ${dwarf.name} has no Outfit`);
     const worn = outfit.worn;
-    if (!worn) lines.push("No standard gear worn yet");
+    if (!worn) lines.push(t("ui", "crew.noStandardGear"));
     else {
       const data = BASE_GEAR[worn.gear];
-      lines.push(`${data.name} (Level ${worn.level})`);
+      lines.push(t("ui", "dwarfCard.gearLevel", { name: data.name, level: worn.level }));
       for (const effect of data.levels[worn.level - 1]) lines.push(`  • ${effect.describe()}`);
     }
   }
   const beer = drinkerOf(dwarf).specialBeer;
   if (beer !== undefined) {
     const data = SPECIAL_BEERS[beer];
-    lines.push(`Beer: ${data.name}`);
+    lines.push(t("ui", "dwarfCard.beerLine", { name: data.name }));
     for (const effect of data.effects) lines.push(`  • ${effect.describe()}`);
   }
   return lines.join("\n");
@@ -306,14 +310,14 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
   function confirmFire(dwarf: Dwarf) {
     confirm(
       panelWindow,
-      `Fire ${dwarf.name}? They will leave the mine for good.`,
+      t("ui", "crew.fireConfirm", { name: dwarf.name }),
       () => {
         if (!roster.dwarfs.includes(dwarf) || roster.stateOf(dwarf) !== "tavern") return;
         roster.dismiss(dwarf);
-        toast(`${dwarf.name} fired`, "info");
+        toast(t("ui", "crew.fireToast", { name: dwarf.name }), "info");
         rebuildRows();
       },
-      { title: "Fire dwarf", yes: "Fire", no: "Cancel" },
+      { title: t("ui", "crew.fireTitle"), yes: t("ui", "crew.fireButton"), no: t("common", "buttons.cancel") },
     );
   }
 
@@ -348,7 +352,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
         build: (cell) => {
           const seniority = seniorityOf(dwarf);
           const label = text(cell, () => `${Math.floor(seniority.workedHours)} h`);
-          tooltip(label, () => `Seniority ${seniority.level}/${SENIORITY.maxLevel}`);
+          tooltip(label, () => t("ui", "crew.seniorityTip", { level: seniority.level, max: SENIORITY.maxLevel }));
         },
       },
       () => roundOne(effects.power),
@@ -371,7 +375,11 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
           });
           tooltip(meter, () => {
             const range = morale.range;
-            return `Morale: ${Math.round(morale.value)} / ${Math.round(range.max)} (min ${Math.round(range.min)})`;
+            return t("ui", "crew.moraleTip", {
+              value: Math.round(morale.value),
+              max: Math.round(range.max),
+              min: Math.round(range.min),
+            });
           });
         },
       },
@@ -385,16 +393,16 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       {
         build: (cell) => {
           const actions = row(cell, { fit: true });
-          button(actions, "Card", () => {
+          button(actions, t("ui", "crew.cardButton"), () => {
             gameUI.close("crew");
             roster.showCard(dwarf, () => gameUI.open("crew"));
           });
           const inTavern = roster.stateOf(dwarf) === "tavern";
-          const fireButton = button(actions, "Fire", () => confirmFire(dwarf), {
+          const fireButton = button(actions, t("ui", "crew.fireButton"), () => confirmFire(dwarf), {
             disabled: !inTavern,
             sprite: "red",
           });
-          if (!inTavern) tooltip(fireButton, "Wait until they return to the tavern");
+          if (!inTavern) tooltip(fireButton, t("ui", "crew.fireWaitTip"));
         },
       },
     ]);
@@ -412,14 +420,20 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       wages += effects.wage;
     }
     const averageDamage = total > 0 ? roundOne(totalDamage / total) : "0";
-    return `Crew: ${total} · Active: ${active} · Tavern: ${counts.tavern} · Daily wages: ${roundOne(wages)} L · Avg DMG: ${averageDamage}`;
+    return t("ui", "crew.summary", {
+      total: total,
+      active: active,
+      tavern: counts.tavern,
+      wages: roundOne(wages),
+      avgDamage: averageDamage,
+    });
   }
 
   function gearEffectsText(gear: BaseGearID | undefined) {
-    if (gear === undefined) return "None";
+    if (gear === undefined) return t("common", "labels.none");
     const level = workforce.level(gear);
     const effects = BASE_GEAR[gear].levels[level - 1] ?? [];
-    if (effects.length === 0) return "No bonuses";
+    if (effects.length === 0) return t("ui", "crew.noBonuses");
     return effects.map((effect) => effect.describe()).join(", ");
   }
 
@@ -427,7 +441,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
     if (!assignView) return;
     lastAssignVersion = workforce.version;
     Navi.clear(assignView);
-    text(assignView, "Standard gear worn by each worker class on their next shift", {
+    text(assignView, t("ui", "crew.assignHint"), {
       color: UI_THEME.colors.muted,
     });
     const gearItems: DropdownItem<BaseGearID>[] = BASE_GEAR_IDS.map((gear) => {
@@ -435,11 +449,11 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       const locked = !workforce.isUnlocked(gear);
       return {
         id: gear,
-        title: locked ? `${BASE_GEAR[gear].name} (Locked)` : `${BASE_GEAR[gear].name} Lv.${level}`,
+        title: locked ? `${BASE_GEAR[gear].name} (${t("common", "labels.locked")})` : `${BASE_GEAR[gear].name} Lv.${level}`,
         locked: locked,
       };
     });
-    const assignTable = table(assignView, CREW_UI.assignColumns);
+    const assignTable = table(assignView, assignColumns());
     for (const main of roster.recruitable()) {
       const mainData = MAIN_TRAITS[main];
       const assigned = workforce.assignments.get(main) ?? BaseGearID.universal;
@@ -481,10 +495,14 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
 
   return {
     id: "crew",
-    title: "Crew",
-    label: "Crew",
+    get title() {
+      return t("ui", "crew.title");
+    },
+    get label() {
+      return t("ui", "crew.title");
+    },
     bar: "top",
-    width: tableWindowWidth(CREW_UI.columns),
+    width: tableWindowWidth(crewColumns()),
     height: CREW_UI.height,
     badge: () => roster.tiredCount,
     onClose() {
@@ -499,7 +517,7 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
     },
     build(content, window) {
       panelWindow = window;
-      tabs(content, TABS, () => tab, (picked) => {
+      tabs(content, crewTabs(), () => tab, (picked) => {
         tab = picked;
         showTab();
       });
@@ -507,17 +525,17 @@ export function crewPanel(roster: Roster, workforce: Workforce, gameUI: GameUI):
       controls.minSize = { width: auto(), height: px(CREW_UI.controlsHeight) };
       text(controls, summaryText, { color: UI_THEME.colors.muted });
       sortRow = row(controls, { fit: true });
-      dropdown(sortRow, SORT_ITEMS, sortBy, (picked) => {
+      dropdown(sortRow, sortItems(), sortBy, (picked) => {
         sortBy = picked;
         rebuildRows();
       });
-      button(sortRow, () => (descending ? "Desc" : "Asc"), () => {
+      button(sortRow, () => (descending ? t("ui", "crew.sort.desc") : t("ui", "crew.sort.asc")), () => {
         descending = !descending;
         rebuildRows();
       });
       rosterView = column(content);
-      list = table(rosterView, CREW_UI.columns, { height: CREW_UI.listHeight });
-      empty = text(rosterView, "No dwarfs match this filter", { color: UI_THEME.colors.muted });
+      list = table(rosterView, crewColumns(), { height: CREW_UI.listHeight });
+      empty = text(rosterView, t("ui", "crew.empty"), { color: UI_THEME.colors.muted });
       assignView = column(content);
       showTab();
     },

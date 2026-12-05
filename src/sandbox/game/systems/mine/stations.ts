@@ -1,4 +1,5 @@
 import PragmaSystem from "@pragma/system";
+import type PragmaActor from "@pragma/actor";
 import InputManager from "@engine/inputManager";
 import { Camera } from "@engine/camera/camera";
 import { assert } from "@axiom/utils";
@@ -38,12 +39,15 @@ import { toast } from "../../ui/elements/toast";
 import Roster from "../dwarfs/roster";
 import Terrain from "../world/terrain";
 import Discovery from "../world/discovery";
-import Transport, { type RideOrder, type StationPlace } from "./transport";
+import Transport, { type RideGoal, type RideOrder, type StationPlace, type Trip } from "./transport";
+import Cargo from "../../actors/cargo";
+import Haul from "../../components/mine/haul";
 import GameEvents from "../core/gameEvents";
 import Conditions from "../core/conditions";
 import { hasBuilding } from "../../conditions/hasBuilding";
 import ShootMode from "./shootMode";
 import PilotMode from "./pilotMode";
+import { savedSection, uuidOf, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export type OrderProblem = "noTavern" | "notConnected" | "noFreeDwarf" | "stationFull";
 
@@ -63,6 +67,15 @@ const REMOVE_PROBLEMS = {
   atShaft: "The station at the shaft's bottom stays",
   working: "Recall the working ones first",
 };
+
+const STATION_KINDS = ["shaft", "station", "crack", "left", "right"] as const;
+type StationKind = (typeof STATION_KINDS)[number];
+
+function kindOf(station: Station): StationKind {
+  if (station.atShaft) return "shaft";
+  if (station.shaftWall !== undefined) return station.shaftWall;
+  return station.crack ? "crack" : "station";
+}
 
 export default class Stations extends PragmaSystem {
   public readonly stations: Station[] = [];
@@ -98,7 +111,7 @@ export default class Stations extends PragmaSystem {
       this.stations.map((station) => ({ station: station, place: this.placeOf(station) })),
     );
     this.menu = new StationMenuUI({
-      classes: () => this.roster.recruitable(),
+      classes: () => this.roster.orderable(),
       freeCount: (main) => this.roster.freeCount(main),
       connected: (station) => this.isConnected(station),
       haul: (station) => {
@@ -122,10 +135,112 @@ export default class Stations extends PragmaSystem {
       hasBrewery: () => this.conditions.isMet(STATIONS.hasBrewery),
       sendNow: (dwarf, hours, beer, station) => this.sendNow(dwarf, hours, beer, station),
     });
+    const saved = savedSection(this.scene, "stations");
+    if (saved) this.load(saved);
+    this.transport.loadRides({
+      dwarf: (uuid) => this.loadedDwarf(uuid),
+      station: (uuid) => {
+        const station = this.stations.find((known) => uuidOf(known) === uuid);
+        assert(station !== undefined, "A ride goes to a station the save doesn't have");
+        return station;
+      },
+      tryStation: (uuid) => this.stations.find((known) => uuidOf(known) === uuid),
+      cargo: (stock) => {
+        const cargo = new Cargo();
+        this.storageOf(cargo).stock.load(stock);
+        return cargo;
+      },
+      order: (actor, trip, goal, from) => this.loadedOrder(actor, trip, goal, from),
+    });
+  }
+
+  private loadedDwarf(uuid: string) {
+    const dwarf = this.roster.dwarfs.find((member) => uuidOf(member) === uuid);
+    assert(dwarf !== undefined, "A dwarf rides, but the save's crew hasn't got it");
+    return dwarf;
+  }
+
+  // a cargo goes on with the haul of the station it leaves, one already riding with any station's
+  private loadedOrder(actor: PragmaActor, trip: Trip, goal: RideGoal, from: Station | undefined): RideOrder {
+    if (trip.kind === "toStation") {
+      assert(goal.to === "station", "A ride to a station has no station");
+      return this.toStationOrder(actor as Dwarf, goal.station, trip.hours, trip.beer);
+    }
+    if (trip.kind === "home") {
+      assert(goal.to === "building", "A ride home has no building");
+      return this.homeOrder(actor as Dwarf, goal.leaving, goal.id);
+    }
+    const station = from ?? this.stations[0];
+    const haul = station.getComponent(Haul);
+    assert(haul !== undefined, `${station.name} has no Haul`);
+    return haul.orderFor(actor as Cargo, trip, goal.to === "building" ? goal.id : undefined);
   }
 
   start(): void {
     if (this.stations.length === 0 && this.terrain.world.shaftDepth > 0) this.openShaftStation();
+  }
+
+  // the craters and bodies are in the saved map; who waits in a sling, by the dwarf's uuid
+  public save(out: SaveOut) {
+    out.u8(this.menu.selectedHours);
+    out.u32(this.built);
+    out.list(this.stations, (station) => {
+      out.string(uuidOf(station));
+      out.string(station.name);
+      out.f64(station.priority);
+      out.string(kindOf(station));
+      if (!station.atShaft) out.point(station.transform.getPosition());
+      out.maybe(station.returnCost, (cost) => out.cost(cost));
+      out.list(this.launcherOf(station).queue, (waiting) => {
+        out.string(uuidOf(waiting.dwarf));
+        out.f64(waiting.hours);
+        out.maybe(waiting.beer, (beer) => out.enumId("beers", beer));
+      });
+      this.storageOf(station).stock.save(out);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    this.menu.selectedHours = saved.u8();
+    this.built = saved.u32();
+    saved.readEach(() => {
+      const uuid = saved.string();
+      const name = saved.string();
+      const priority = saved.f64();
+      const kind = saved.oneOf(STATION_KINDS);
+      const position = kind === "shaft" ? undefined : saved.point();
+      const returnCost = saved.maybe(() => saved.cost());
+      const station = new Station({
+        uuid: uuid,
+        name: name,
+        tile: this.terrain.tile,
+        position: position,
+        shaftWall: kind === "left" || kind === "right" ? kind : undefined,
+        crack: kind === "crack",
+        returnCost: returnCost,
+        removable: (actor) => this.removableFor(actor, returnCost),
+      });
+      station.priority = priority;
+      const launcher = this.launcherOf(station);
+      saved.readEach(() => {
+        const dwarfUuid = saved.string();
+        const dwarf = this.roster.dwarfs.find((member) => uuidOf(member) === dwarfUuid);
+        const hours = saved.f64();
+        const beer = saved.maybe(() => saved.tryEnumId("beers") as SpecialBeerID | undefined);
+        assert(dwarf !== undefined, `A dwarf waits at ${name}, but the save's crew hasn't got it`);
+        launcher.enqueue(dwarf, hours, beer);
+      });
+      this.storageOf(station).stock.load(saved);
+      this.stations.push(station);
+      this.scene.spawnActor(station);
+    });
+    this.roster.linkStations((uuid) => this.stations.find((station) => uuidOf(station) === uuid));
+  }
+
+  private storageOf(actor: PragmaActor) {
+    const storage = actor.getComponent(Storage);
+    assert(storage !== undefined, `${actor.ID.description} has no Storage`);
+    return storage;
   }
 
   public openShaftStation() {
@@ -217,6 +332,7 @@ export default class Stations extends PragmaSystem {
         x: (body.x + body.w / 2) * tile,
         y: (body.y + body.h / 2) * tile,
       },
+      returnCost: returnCost,
       removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
@@ -243,6 +359,7 @@ export default class Stations extends PragmaSystem {
         y: (body.y + body.h / 2) * tile,
       },
       shaftWall: side,
+      returnCost: returnCost,
       removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
@@ -276,6 +393,7 @@ export default class Stations extends PragmaSystem {
         y: (body.y + body.h / 2) * tile,
       },
       crack: true,
+      returnCost: returnCost,
       removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
@@ -322,6 +440,7 @@ export default class Stations extends PragmaSystem {
   public remove(station: Station) {
     assert(this.removeProblem(station) === undefined, `${station.name} can't be removed now`);
     this.recall(station, false);
+    this.transport.releaseStop(station);
     const tiles = this.launcherOf(station).tiles;
     if (station.shaftWall !== undefined) clearShaftLauncher(this.terrain, tiles);
     else clearStation(this.terrain, tiles);
@@ -351,16 +470,20 @@ export default class Stations extends PragmaSystem {
       `Order of ${MainTraitsID[main]} to ${station.name} has a problem: ${problem}`,
     );
     this.roster.send(dwarf, station);
-    const launcher = this.launcherOf(station);
-    this.transport.send(dwarf, home, {
+    this.transport.send(dwarf, home, this.toStationOrder(dwarf, station, hours, beer));
+  }
+
+  private toStationOrder(dwarf: Dwarf, station: Station, hours: number, beer: SpecialBeerID | undefined): RideOrder {
+    return {
       goal: { to: "station", station: station },
+      trip: { kind: "toStation", hours: hours, beer: beer },
       onArrive: () => {
         this.scene.deleteActor(dwarf);
         this.roster.arrive(dwarf);
-        launcher.enqueue(dwarf, hours, beer);
+        this.launcherOf(station).enqueue(dwarf, hours, beer);
       },
       onCutOff: () => this.cutOff(dwarf),
-    });
+    };
   }
 
   private cutOff(dwarf: Dwarf) {
@@ -377,10 +500,10 @@ export default class Stations extends PragmaSystem {
     this.transport.turnBack(dwarf, this.homeOrder(dwarf));
   }
 
-  private homeOrder(dwarf: Dwarf, leaving?: Station): RideOrder {
-    const home = this.dwarfHome() ?? BuildingsID.headquarters;
+  private homeOrder(dwarf: Dwarf, leaving?: Station, home = this.dwarfHome() ?? BuildingsID.headquarters): RideOrder {
     return {
       goal: { to: "building", id: home, leaving: leaving },
+      trip: { kind: "home" },
       onArrive: () => this.arriveHome(dwarf),
       onCutOff: () => this.arriveHome(dwarf),
     };

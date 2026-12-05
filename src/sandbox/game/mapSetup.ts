@@ -35,15 +35,19 @@ import { Stock, STORAGE } from "./components/common/storage";
 import {
   BUILD_SPACE,
   CAMP_STORE,
+  LOADED_SAVE,
   MAP_SEED,
   MINE_SHAFT,
+  SAVE_SLOT,
   WORLD,
 } from "./sceneData";
+import type { LoadedSave } from "./save/saveFile";
+import SaveGame from "./save/saveGame";
 import World from "./world/world";
 import { shaftColumns } from "./world/shaftShape";
 import Shaft from "./actors/shaft";
 import { generateMap, MAP_GEN } from "./mapGen/mapGen";
-import { isIntroEnabled } from "./content/events/storyEvents";
+import { introAhead } from "./content/events/storyEvents";
 import { DEBUG_CATEGORIES } from "../debug/categories";
 import CrewDebug from "../debug/systems/crew";
 import NetworkDebug from "../debug/systems/network";
@@ -56,18 +60,34 @@ import VfxDebug from "../debug/systems/vfx";
 import MapGenDebug from "../debug/systems/mapGen";
 import RecordDebug from "../debug/systems/record";
 import BalanceDebug from "../debug/systems/balance";
+import SaveDebug from "../debug/systems/save";
 import { exposeCommands } from "../debug/pages";
 
-export function startGame(seed: number) {
+// a loaded game carries its seed in the save
+export interface GameStart {
+  slot: string;
+  seed: number;
+  save?: LoadedSave;
+}
+
+export function startGame(start: GameStart) {
+  const seed = start.seed;
   debug.tweak.categories("game", DEBUG_CATEGORIES);
   exposeCommands();
   const scene = Pragma.addScene("game");
   const world = new World(MAP_GEN.world);
   generateMap(world, seed);
+  const savedWorld = start.save?.section("world");
+  if (savedWorld) world.load(savedWorld);
   scene.sharedData.add(WORLD, world);
   // telemetry: the seed goes to the session recording's header
   scene.sharedData.add(MAP_SEED, seed);
-  scene.sharedData.add(CAMP_STORE, new Stock(STORAGE.start));
+  scene.sharedData.add(SAVE_SLOT, start.slot);
+  if (start.save) scene.sharedData.add(LOADED_SAVE, start.save);
+  const store = new Stock(start.save ? {} : STORAGE.start);
+  const stored = start.save?.section("store");
+  if (stored) store.load(stored);
+  scene.sharedData.add(CAMP_STORE, store);
   scene.sharedData.add(BUILD_SPACE, new BuildSpace(MAP_GEN.world.tileInPixels));
   // made before the systems, the intro puts it on the scene
   const shaft = new Shaft({
@@ -109,6 +129,7 @@ export function startGame(seed: number) {
   scene.addSystem(ShootMode);
   scene.addSystem(PilotMode);
   scene.addSystem(StoryEvents, shaft);
+  scene.addSystem(SaveGame);
 
   scene.addSystem(ToolsDebug);
   scene.addSystem(CrewDebug);
@@ -121,6 +142,7 @@ export function startGame(seed: number) {
   scene.addSystem(MapGenDebug);
   scene.addSystem(RecordDebug);
   scene.addSystem(BalanceDebug);
+  scene.addSystem(SaveDebug);
 
-  if (!isIntroEnabled()) scene.spawnActor(shaft);
+  if (!introAhead(scene)) scene.spawnActor(shaft);
 }

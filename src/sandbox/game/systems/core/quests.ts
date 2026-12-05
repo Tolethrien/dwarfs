@@ -9,16 +9,18 @@ import { toast } from "../../ui/elements/toast";
 import QuestsHud from "../../ui/hud/quests";
 import GameUI from "../ui/gameUI";
 import Inbox from "../ui/inbox";
-import Calendar, { type Alarm } from "./calendar";
+import Calendar, { atHour, type Alarm, type AlarmWhen } from "./calendar";
 import Conditions from "./conditions";
 import GameEvents from "./gameEvents";
 import PlayerStats from "./playerStats";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export const QUESTS_CONFIG = {
   maxPinned: 3,
 };
 
-export type QuestStatus = "active" | "ready" | "completed" | "failed";
+const QUEST_STATUSES = ["active", "ready", "completed", "failed"] as const;
+export type QuestStatus = (typeof QUEST_STATUSES)[number];
 
 export interface QuestsSignals {
   activated: Signal<string>;
@@ -60,6 +62,8 @@ export default class Quests extends PragmaSystem {
   private readonly pending = new Map<string, Alarm>();
   private changes = 0;
   private pendingFocus: string | undefined;
+  // a loaded quest's own counts, its objectives are made in start, once every system is loaded
+  private readonly restoring = new Map<string, (number | undefined)[]>();
   declare private events: GameEvents;
   declare private conditions: Conditions;
   declare private calendar: Calendar;
@@ -79,6 +83,8 @@ export default class Quests extends PragmaSystem {
     this.store = this.scene.sharedData.require(CAMP_STORE);
     this.scene.sharedData.add(QUEST_LOG, this);
     this.tracker = new QuestsHud(this, (id) => this.openInJournal(id));
+    const saved = savedSection(this.scene, "quests");
+    if (saved) this.load(saved);
   }
 
   update(): void {
@@ -86,8 +92,10 @@ export default class Quests extends PragmaSystem {
   }
 
   start(): void {
+    for (const [id, counts] of this.restoring) this.makeObjectives(this.entries.get(id) as LiveQuest, counts);
+    this.restoring.clear();
     for (const def of QUESTS) {
-      if (this.entries.has(def.id)) continue;
+      if (this.entries.has(def.id) || this.pending.has(def.id)) continue;
       if (def.when === undefined) {
         this.schedule(def, false);
         continue;
@@ -256,6 +264,69 @@ export default class Quests extends PragmaSystem {
     return true;
   }
 
+  public save(out: SaveOut) {
+    out.list([...this.entries.values()], (entry) => {
+      out.string(entry.def.id);
+      out.string(entry.status);
+      out.u32(entry.startedDay);
+      out.u8(entry.startedHour);
+      out.optional(entry.finishedDay);
+      out.optional(entry.finishedHour);
+      out.optional(entry.deadlineAt);
+      out.bool(entry.notifiedReady);
+      const objectives = isLive(entry.status) ? entry.objectives : [];
+      out.list(objectives, (objective) => out.optional(objective.save?.()));
+    });
+    out.list(this.pinned, (id) => out.string(id));
+    out.list(this.archiveOrder, (id) => out.string(id));
+    out.map(this.pending, (id, alarm) => {
+      out.string(id);
+      out.optional(alarm.at);
+    });
+  }
+
+  // a quest gone from the game is dropped
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const id = saved.string();
+      const entry = {
+        status: saved.oneOf(QUEST_STATUSES),
+        startedDay: saved.u32(),
+        startedHour: saved.u8(),
+        finishedDay: saved.optional(),
+        finishedHour: saved.optional(),
+        deadlineAt: saved.optional(),
+        notifiedReady: saved.bool(),
+      };
+      const counts = saved.readList(() => saved.optional());
+      const def = QUESTS.find((quest) => quest.id === id);
+      if (def === undefined) return;
+      const quest: LiveQuest = { ...entry, def: def, objectives: [] };
+      this.entries.set(id, quest);
+      if (!isLive(quest.status)) return;
+      this.restoring.set(id, counts);
+      if (quest.deadlineAt !== undefined) {
+        quest.alarm = this.calendar.tryAlarm(atHour(quest.deadlineAt), () => this.fail(id));
+      }
+    });
+    saved.readEach(() => {
+      const id = saved.string();
+      if (this.entries.has(id)) this.pinned.push(id);
+    });
+    saved.readEach(() => {
+      const id = saved.string();
+      if (this.entries.has(id)) this.archiveOrder.push(id);
+    });
+    saved.readEach(() => {
+      const id = saved.string();
+      const at = saved.optional();
+      const def = QUESTS.find((quest) => quest.id === id);
+      if (def === undefined) return;
+      if (at === undefined) this.schedule(def, true);
+      else this.wait(def, atHour(at));
+    });
+  }
+
   private schedule(def: QuestDef, announce: boolean) {
     if (this.entries.has(def.id) || this.pending.has(def.id)) return;
     let alarm = def.at;
@@ -264,13 +335,15 @@ export default class Quests extends PragmaSystem {
       this.activate(def, announce);
       return;
     }
-    this.pending.set(
-      def.id,
-      this.calendar.alarm(alarm, () => {
-        this.pending.delete(def.id);
-        this.activate(def, true);
-      }),
-    );
+    this.wait(def, alarm);
+  }
+
+  private wait(def: QuestDef, when: AlarmWhen) {
+    const alarm = this.calendar.tryAlarm(when, () => {
+      this.pending.delete(def.id);
+      this.activate(def, true);
+    });
+    if (alarm !== undefined) this.pending.set(def.id, alarm);
   }
 
   private activate(def: QuestDef, announce = false) {
@@ -284,9 +357,7 @@ export default class Quests extends PragmaSystem {
       notifiedReady: false,
     };
     this.entries.set(def.id, entry);
-    entry.objectives = def.objectives.map((objective) =>
-      objective.create(this.scene, () => this.recheck(entry)),
-    );
+    entry.objectives = def.objectives.map((objective) => objective.create(this.scene, () => this.recheck(entry)));
     if (def.timeLimitHours !== undefined) {
       const alarm = this.calendar.alarm({ after: def.timeLimitHours }, () => this.fail(def.id));
       entry.alarm = alarm;
@@ -299,6 +370,16 @@ export default class Quests extends PragmaSystem {
       toast(`New quest: ${def.title}`, "info");
       if (!this.gameUI.isOpen("quests")) this.gameUI.hop("panel:quests");
     }
+    this.recheck(entry);
+  }
+
+  private makeObjectives(entry: LiveQuest, counts: readonly (number | undefined)[]) {
+    entry.objectives = entry.def.objectives.map((objective, index) => {
+      const state = objective.create(this.scene, () => this.recheck(entry));
+      const count = counts[index];
+      if (count !== undefined) state.restore?.(count);
+      return state;
+    });
     this.recheck(entry);
   }
 
@@ -354,4 +435,8 @@ export default class Quests extends PragmaSystem {
     this.changes++;
     this.events.quests.changed.emit();
   }
+}
+
+function isLive(status: QuestStatus) {
+  return status === "active" || status === "ready";
 }

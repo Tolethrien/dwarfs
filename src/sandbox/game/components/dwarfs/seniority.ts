@@ -5,6 +5,7 @@ import type { MainTraitData } from "../../content/traits";
 import { add } from "../../effects/add";
 import type Effect from "../../effects/effect";
 import Effects from "./effects";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 // bonus: for every level, a share of the class's base wage and that much more yield
 export const SENIORITY = {
@@ -17,6 +18,14 @@ export const SENIORITY = {
 // "years of work": game hours the dwarf spent working in the rock
 export default class Seniority extends PragmaComponent {
   private hours = 0;
+
+  public save(out: SaveOut) {
+    out.f64(this.hours);
+  }
+
+  public load(saved: SaveIn) {
+    this.hours = saved.f64();
+  }
 
   public get workedHours() {
     return this.hours;

@@ -1,5 +1,6 @@
 import type Effect from "../effects/effect";
 import { add } from "../effects/add";
+import { t } from "./locales";
 
 export enum GearSlot {
   helmet,
@@ -9,10 +10,18 @@ export enum GearSlot {
 }
 
 export const GEAR_SLOT_NAMES: Record<GearSlot, string> = {
-  [GearSlot.helmet]: "Helmet",
-  [GearSlot.gloves]: "Gloves",
-  [GearSlot.tool]: "Tool",
-  [GearSlot.armor]: "Armor",
+  get [GearSlot.helmet]() {
+    return t("content", "gearSlots.helmet");
+  },
+  get [GearSlot.gloves]() {
+    return t("content", "gearSlots.gloves");
+  },
+  get [GearSlot.tool]() {
+    return t("content", "gearSlots.tool");
+  },
+  get [GearSlot.armor]() {
+    return t("content", "gearSlots.armor");
+  },
 };
 
 // Object.keys gives enum numbers as strings
@@ -43,24 +52,39 @@ function stats(power: number, speed: number) {
 
 export const BASE_GEAR: Record<BaseGearID, BaseGearData> = {
   [BaseGearID.deep]: {
-    name: "Deep Gear",
-    description:
-      "Found by the remains of a proto-dwarf deep in the mine, studied by AGH's finest and copied. It puts force behind every blow, enough to break through the hardest fossils.",
+    get name() {
+      return t("content", "baseGear.deep.name");
+    },
+    get description() {
+      return t("content", "baseGear.deep.description");
+    },
     levels: [stats(5, -2)],
   },
   [BaseGearID.universal]: {
-    name: "Universal Gear",
-    description: "The standard issue of every dwarf in the mine. Cheap and low quality, it gives the bare minimum.",
+    get name() {
+      return t("content", "baseGear.universal.name");
+    },
+    get description() {
+      return t("content", "baseGear.universal.description");
+    },
     levels: [stats(0.5, 0.5), stats(1, 1)],
   },
   [BaseGearID.scout]: {
-    name: "Scout Gear",
-    description: "Gives dwarfs the best footing in the hostile tunnels and caves of the mine.",
+    get name() {
+      return t("content", "baseGear.scout.name");
+    },
+    get description() {
+      return t("content", "baseGear.scout.description");
+    },
     levels: [stats(-1, 1), stats(-2, 2), stats(-2, 3)],
   },
   [BaseGearID.mining]: {
-    name: "Mining Gear",
-    description: "Tough, heavy kit for the hardest jobs. More strength at the cost of speed.",
+    get name() {
+      return t("content", "baseGear.mining.name");
+    },
+    get description() {
+      return t("content", "baseGear.mining.description");
+    },
     levels: [stats(1, -1), stats(2, -2), stats(4, -2)],
   },
 };
@@ -73,20 +97,39 @@ export enum Rarity {
   legendary,
 }
 
-export const RARITIES: Record<
-  Rarity,
-  { name: string; letter: string; color: RGBA }
-> = {
-  [Rarity.common]: { name: "Common", letter: "C", color: [200, 200, 200, 255] },
+export const RARITIES: Record<Rarity, { name: string; letter: string; color: RGBA }> = {
+  [Rarity.common]: {
+    get name() {
+      return t("content", "rarities.common");
+    },
+    letter: "C",
+    color: [200, 200, 200, 255],
+  },
   [Rarity.uncommon]: {
-    name: "Uncommon",
+    get name() {
+      return t("content", "rarities.uncommon");
+    },
     letter: "U",
     color: [90, 200, 90, 255],
   },
-  [Rarity.rare]: { name: "Rare", letter: "R", color: [80, 140, 240, 255] },
-  [Rarity.epic]: { name: "Epic", letter: "E", color: [180, 90, 230, 255] },
+  [Rarity.rare]: {
+    get name() {
+      return t("content", "rarities.rare");
+    },
+    letter: "R",
+    color: [80, 140, 240, 255],
+  },
+  [Rarity.epic]: {
+    get name() {
+      return t("content", "rarities.epic");
+    },
+    letter: "E",
+    color: [180, 90, 230, 255],
+  },
   [Rarity.legendary]: {
-    name: "Legendary",
+    get name() {
+      return t("content", "rarities.legendary");
+    },
     letter: "L",
     color: [245, 150, 40, 255],
   },

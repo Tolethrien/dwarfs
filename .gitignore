@@ -104,7 +104,7 @@ planImple.md
 .MisaRecords/*
 !.MisaRecords/ANALIZA.md
 # game saves and dumps
-gameData/
+.gamedata/
 
 # module todos
 .todo/

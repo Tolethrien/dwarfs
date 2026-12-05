@@ -4,6 +4,9 @@ import AxiomMath from "@axiom/math";
 import { assert } from "@axiom/utils";
 import type { RideOrder, RouteLeg } from "../../systems/mine/transport";
 import LayeredSprite from "./layeredSprite";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
+
+const ROUTE_LEG_KINDS = ["free", "lane", "joint", "rail", "station", "tunnel"] as const;
 
 export const TRAVEL_LOOK = { turnSpeed: 14, flipDeadzone: 1 };
 
@@ -53,6 +56,39 @@ export default class Travel extends PragmaComponent {
         leg: ride.route[index + 1].leg,
       });
     this.ride(back, onArrive, onPoint);
+  }
+
+  // the ride as it goes: the whole route, the next point, where it is between them
+  public save(out: SaveOut) {
+    const ride = this.current;
+    assert(ride !== undefined, `${this.actor.ID.description} saves a ride it isn't on`);
+    out.list(ride.route, (point) => {
+      out.point(point.position);
+      out.f64(point.speed);
+      out.string(point.leg.kind);
+      if (point.leg.kind === "joint") out.point(point.leg.tile);
+      if (point.leg.kind === "station") out.box(point.leg.body);
+    });
+    out.varUint(ride.next);
+    const transform = this.actor.transform;
+    out.pose(transform.getPosition(), transform.getRotation(), this.getSibling(LayeredSprite)?.flipX ?? false);
+  }
+
+  public resume(saved: SaveIn, onArrive: () => void, onPoint?: (index: number) => boolean) {
+    const route = saved.readList(() => ({
+      position: saved.point(),
+      speed: saved.f64(),
+      leg: readLeg(saved),
+    }));
+    const next = saved.varUint();
+    const pose = saved.pose();
+    this.actor.transform.teleport(pose.position.x, pose.position.y);
+    this.actor.transform.setRotation(pose.rotation);
+    const sprite = this.getSibling(LayeredSprite);
+    if (sprite) sprite.flipX = pose.flipX;
+    this.current = { route: route, onArrive: onArrive, onPoint: onPoint, next: next };
+    this.started = false;
+    if (this.actor.getAlive()) this.go();
   }
 
   public get riding() {
@@ -113,4 +149,11 @@ export default class Travel extends PragmaComponent {
       { key: "travel" },
     );
   }
+}
+
+function readLeg(saved: SaveIn): RouteLeg {
+  const kind = saved.oneOf(ROUTE_LEG_KINDS);
+  if (kind === "joint") return { kind: kind, tile: saved.point() };
+  if (kind === "station") return { kind: kind, body: saved.box() };
+  return { kind: kind };
 }

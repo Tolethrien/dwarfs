@@ -1,6 +1,8 @@
 import Navi from "@navi/navi";
 import type UINode from "@navi/node";
 import { formatAmount, RESOURCES, ResourcesID, type ResourceCost } from "../../content/resources";
+import { t } from "../../content/locales";
+import { BUILDINGS, BuildingsID } from "../../content/structures";
 import { buyPrice, type MarketGood } from "../../content/market";
 import { closeOnCameraMove, UIWindow } from "../elements/window";
 import { row } from "../elements/row";
@@ -24,10 +26,12 @@ export interface MarketActions {
 
 type Tab = "sell" | "buy";
 
-const TABS: TabItem<Tab>[] = [
-  { id: "sell", title: "Sell" },
-  { id: "buy", title: "Buy" },
-];
+function marketTabs(): TabItem<Tab>[] {
+  return [
+    { id: "sell", title: t("common", "buttons.sell") },
+    { id: "buy", title: t("common", "buttons.buy") },
+  ];
+}
 
 const MARKET_UI = {
   width: 720,
@@ -41,7 +45,7 @@ export default class MarketUI {
     kind: "docked",
     width: MARKET_UI.width,
     height: MARKET_UI.height,
-    title: "Market",
+    title: () => BUILDINGS[BuildingsID.market].name,
     closeOnMove: closeOnCameraMove(),
   });
   private tab: Tab = "sell";
@@ -76,7 +80,7 @@ export default class MarketUI {
 
   private showTab() {
     Navi.clear(this.tabBar);
-    tabs(this.tabBar, TABS, this.tab, (tab) => this.pickTab(tab));
+    tabs(this.tabBar, marketTabs(), this.tab, (tab) => this.pickTab(tab));
     Navi.clear(this.body);
     this.priceCells.clear();
     this.buildGoods(this.body);
@@ -87,9 +91,9 @@ export default class MarketUI {
     const selling = this.tab === "sell";
     const list = table(parent, [
       { title: "", width: columns.look },
-      { title: "In store", width: columns.have, align: "end" },
-      { title: selling ? "Sell" : "Buy", width: columns.amount, align: "center" },
-      { title: selling ? "Get" : "Pay", width: columns.price },
+      { title: t("buildings", "market.inStore"), width: columns.have, align: "end" },
+      { title: selling ? t("common", "buttons.sell") : t("common", "buttons.buy"), width: columns.amount, align: "center" },
+      { title: selling ? t("buildings", "market.get") : t("buildings", "market.pay"), width: columns.price },
       { title: "", width: columns.deal, align: "end" },
     ]);
     for (const good of this.actions.goods)
@@ -122,11 +126,11 @@ export default class MarketUI {
   private addDeal(cell: UINode, good: MarketGood) {
     const buttons = row(cell, { fit: true });
     if (this.tab === "sell") {
-      button(buttons, "Sell", () => this.deal(() => this.actions.sell(good, this.packsOf(good))), { sprite: "red" });
-      button(buttons, "Sell all", () => this.deal(() => this.actions.sell(good, this.actions.packsHeld(good))));
+      button(buttons, t("common", "buttons.sell"), () => this.deal(() => this.actions.sell(good, this.packsOf(good))), { sprite: "red" });
+      button(buttons, t("buildings", "market.sellAll"), () => this.deal(() => this.actions.sell(good, this.actions.packsHeld(good))));
       return;
     }
-    button(buttons, "Buy", () => this.deal(() => this.actions.buy(good, this.packsOf(good))), { sprite: "red" });
+    button(buttons, t("common", "buttons.buy"), () => this.deal(() => this.actions.buy(good, this.packsOf(good))), { sprite: "red" });
   }
 
   // the store and the beer changed: every stepper follows them down, every price is marked anew

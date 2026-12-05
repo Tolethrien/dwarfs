@@ -7,17 +7,19 @@ import {
   type GlossaryEntryData,
   type GlossarySubcategoryID,
 } from "../../content/glossary";
-import { isIntroEnabled } from "../../content/events/storyEvents";
+import { introAhead } from "../../content/events/storyEvents";
+import { t } from "../../content/locales";
 import { WORLD } from "../../sceneData";
 import { toast } from "../../ui/elements/toast";
 import type World from "../../world/world";
 import GameEvents from "./gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export default class Glossary extends PragmaSystem {
   private readonly unlocked = new Set<string>();
   private readonly unread = new Set<string>();
   private readonly world: World;
-  public enabled = !isIntroEnabled();
+  public enabled = !introAhead(this.scene);
   public version = 0;
 
   constructor(internal: InternalPSProps) {
@@ -29,6 +31,8 @@ export default class Glossary extends PragmaSystem {
   }
 
   awake(): void {
+    const saved = savedSection(this.scene, "glossary");
+    if (saved) this.load(saved);
     const events = this.scene.getSystem(GameEvents);
     this.connect(events.terrain.mined, (struck) => {
       for (const entry of GLOSSARY_ENTRIES) {
@@ -75,6 +79,26 @@ export default class Glossary extends PragmaSystem {
     });
   }
 
+  // an entry gone from the game is dropped
+  public save(out: SaveOut) {
+    out.list(this.unlocked, (id) => {
+      out.string(id);
+      out.bool(this.unread.has(id));
+    });
+  }
+
+  private load(saved: SaveIn) {
+    this.unlocked.clear();
+    this.unread.clear();
+    saved.readEach(() => {
+      const id = saved.string();
+      const unread = saved.bool();
+      if (!GLOSSARY_BY_ID[id]) return;
+      this.unlocked.add(id);
+      if (unread) this.unread.add(id);
+    });
+  }
+
   public unlock(id: string) {
     if (!this.enabled) return;
     const entry = GLOSSARY_BY_ID[id];
@@ -82,7 +106,7 @@ export default class Glossary extends PragmaSystem {
     this.unlocked.add(id);
     this.unread.add(id);
     this.version++;
-    toast(`New glossary entry: ${entry.title}`, "info");
+    toast(t("ui", "glossary.newEntryToast", { title: entry.title }), "info");
   }
 
   public markRead(id: string) {

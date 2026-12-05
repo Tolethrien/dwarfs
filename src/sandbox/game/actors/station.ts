@@ -11,6 +11,7 @@ import Storage from "../components/common/storage";
 import { STRUCTURES } from "../content/structures";
 import type { ShaftSide } from "../world/buildingShape";
 import { stationFootprint } from "../world/stationShape";
+import type { ResourceCost } from "../content/resources";
 
 export const STATION = {
   manualLimit: 3,
@@ -21,11 +22,13 @@ export const STATION = {
 };
 
 interface StationProps {
+  uuid?: string;
   name: string;
   tile: number;
   position?: Position2D;
   shaftWall?: ShaftSide;
   crack?: boolean;
+  returnCost?: ResourceCost;
   removable: (station: Station) => Removable;
 }
 
@@ -36,13 +39,16 @@ export default class Station extends PragmaActor {
   public readonly shaftWall: ShaftSide | undefined;
   public readonly crack: boolean;
   public readonly isLauncher: boolean;
+  // given back when it's taken down
+  public readonly returnCost: ResourceCost | undefined;
 
   constructor(props: StationProps) {
-    super();
+    super(props.uuid);
     this.name = props.name;
     this.atShaft = props.position === undefined;
     this.shaftWall = props.shaftWall;
     this.crack = props.crack ?? false;
+    this.returnCost = props.returnCost;
     this.isLauncher = props.shaftWall !== undefined || this.crack;
     // first: in place before the revealer discovers around it
     if (props.position) this.transform.teleport(props.position.x, props.position.y);

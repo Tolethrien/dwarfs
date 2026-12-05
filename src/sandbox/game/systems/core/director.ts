@@ -7,6 +7,8 @@ import { WORLD } from "../../sceneData";
 import { campBottomRow } from "../../world/campZone";
 import { startTile } from "../../world/shaftShape";
 import type World from "../../world/world";
+import Time from "@engine/time";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export const DIRECTOR = {
   startZoom: 0.25,
@@ -21,10 +23,20 @@ export default class Director extends PragmaSystem {
   public zone: CameraZone = "phase1";
   private readonly move: Position2D = { x: 0, y: 0 };
   private readonly world: World;
+  private loaded: SaveIn | undefined;
 
   constructor(internal: InternalPSProps) {
     super(internal);
     this.world = this.scene.sharedData.require(WORLD);
+    this.loaded = savedSection(this.scene, "view");
+  }
+
+  // what the player looked at and how fast the game ran; paused: as the player left it, not by a menu
+  public save(out: SaveOut, paused: boolean) {
+    out.point(Camera.getPosition);
+    out.f64(Camera.getZoomTarget);
+    out.f64(Time.getTimeSpeed());
+    out.bool(paused);
   }
 
   start(): void {
@@ -35,6 +47,14 @@ export default class Director extends PragmaSystem {
     const tile = startTile(this.world);
     const size = this.world.meta.tileInPixels;
     Camera.setPosition({ x: (tile.x + 0.5) * size, y: (tile.y + 0.5) * size });
+    const loaded = this.loaded;
+    this.loaded = undefined;
+    if (loaded) {
+      Camera.setPosition(loaded.point());
+      Camera.setZoom(loaded.f64());
+      Time.setTimeSpeed(loaded.f64());
+      Time.setPaused(loaded.bool());
+    }
     this.setZone(this.zone);
     Camera.setZoomSmoothing(DIRECTOR.zoomSmoothing);
     // the first frame lands on the start zoom instead of gliding there

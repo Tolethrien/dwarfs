@@ -4,6 +4,7 @@ import { assert } from "@axiom/utils";
 import type { MainTraitsID, TraitsID } from "../../content/traits";
 import type GameEvents from "../../systems/core/gameEvents";
 import Effects from "./effects";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 export interface TraitsSignals {
   traitAdded: Signal<TraitsID>;
@@ -28,6 +29,25 @@ export default class Traits extends PragmaComponent {
     this.isForeman = props.foreman;
     this.owned = new Set(props.traits);
     this.events = props.events;
+  }
+
+  // the rank is the dwarf's, saved with it
+  public save(out: SaveOut) {
+    out.list(this.owned, (trait) => {
+      out.enumId("traits", trait);
+      out.optional(this.hoursLeft.get(trait));
+    });
+  }
+
+  // before the dwarf wakes: its effects are summed only once asked for
+  public load(saved: SaveIn) {
+    saved.readEach(() => {
+      const trait = saved.tryEnumId("traits");
+      const hours = saved.optional();
+      if (trait === undefined) return;
+      this.owned.add(trait);
+      if (hours !== undefined) this.hoursLeft.set(trait, hours);
+    });
   }
 
   public get foreman() {

@@ -3,8 +3,10 @@ import Time from "@engine/time";
 import type { Signal } from "@axiom/events";
 import AxiomMath from "@axiom/math";
 import { assert } from "@axiom/utils";
+import { t } from "../../content/locales";
 import ClockHud from "../../ui/hud/clock";
 import GameEvents from "./gameEvents";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export const CALENDAR = {
   hourLength: 40,
@@ -60,7 +62,13 @@ export function randomInWeek(week: number): AlarmWhen {
   return { randomInWeek: week };
 }
 
-// from: the alarm is set only once this holds (checked every full hour), its time counted from then;
+// a saved alarm's at back to the same full hour, without rolling it again
+export function atHour(at: number): AlarmWhen {
+  return { day: Math.floor(at / CALENDAR.hoursPerDay) + 1, hour: at % CALENDAR.hoursPerDay };
+}
+
+// from: the alarm is set only once this holds (checked every frame, so a loaded game sets it at the
+// same moment as the one that was saved), its time counted from then;
 // until: checked at each ring, once it holds the alarm is gone without ringing
 export interface AlarmConditions {
   from?: () => boolean;
@@ -121,11 +129,27 @@ export default class Calendar extends PragmaSystem {
   awake(): void {
     this.events = this.scene.getSystem(GameEvents);
     this.clock = new ClockHud(this);
+    const saved = savedSection(this.scene, "calendar");
+    if (saved) this.load(saved);
+  }
+
+  // the alarms are their owners', each sets its own again on a load
+  public save(out: SaveOut) {
+    out.f64(this.hours);
+    out.bool(this.isRunning);
+  }
+
+  // the hours up to the save's are gone by, none of them fires again
+  private load(saved: SaveIn) {
+    this.hours = saved.f64();
+    this.isRunning = saved.bool();
+    this.nextHour = Math.floor(this.hours) + 1;
   }
 
   update(): void {
     this.clock.update();
     if (this.isRunning) this.hours += Time.getDeltaTime() / CALENDAR.hourLength;
+    this.wake();
     this.advance();
   }
 
@@ -134,14 +158,31 @@ export default class Calendar extends PragmaSystem {
     ring: () => void,
     conditions: AlarmConditions = {},
   ): Alarm {
+    const alarm = this.createAlarm(when, ring, conditions);
+    assert(alarm !== undefined, "The alarm's day is already gone");
+    return alarm;
+  }
+
+  // undefined when the set day is already in the past
+  public tryAlarm(
+    when: AlarmWhen,
+    ring: () => void,
+    conditions: AlarmConditions = {},
+  ): Alarm | undefined {
+    return this.createAlarm(when, ring, conditions);
+  }
+
+  private createAlarm(when: AlarmWhen, ring: () => void, conditions: AlarmConditions): Alarm | undefined {
     const alarm = new CalendarAlarm(when, ring, conditions, this);
+    if (conditions.until?.()) {
+      alarm.cancelled = true;
+      return alarm;
+    }
     if (conditions.from && !conditions.from()) {
       this.waiting.add(alarm);
       return alarm;
     }
-    const armed = this.arm(alarm);
-    assert(armed, "The alarm's day is already gone");
-    return alarm;
+    return this.arm(alarm) ? alarm : undefined;
   }
 
   public cancel(alarm: CalendarAlarm) {
@@ -152,6 +193,10 @@ export default class Calendar extends PragmaSystem {
 
   // a set day that went by while it waited never comes
   private arm(alarm: CalendarAlarm) {
+    if (alarm.conditions.until?.()) {
+      alarm.cancelled = true;
+      return true;
+    }
     const at = this.firstRing(alarm.when);
     if (at < this.nextHour) {
       alarm.cancelled = true;
@@ -230,6 +275,13 @@ export default class Calendar extends PragmaSystem {
     due.add(alarm);
   }
 
+  // debug: the save check compares them before the save and after the load
+  public get alarmList(): readonly Alarm[] {
+    const list: Alarm[] = [...this.waiting];
+    for (const due of this.alarms.values()) for (const alarm of due) if (!alarm.cancelled) list.push(alarm);
+    return list;
+  }
+
   public skip(hours: number) {
     this.hours += hours;
     this.advance();
@@ -301,6 +353,8 @@ export default class Calendar extends PragmaSystem {
 
   public get dateText() {
     const hour = String(this.hour).padStart(2, "0");
-    return `Week ${this.week} · Day ${this.day} · ${Weekday[this.weekday]} · ${hour}:00`;
+    const dayKey = Weekday[this.weekday] as "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+    const weekday = t("ui", `calendar.weekdays.${dayKey}`);
+    return t("ui", "calendar.date", { week: this.week, day: this.day, weekday: weekday, hour: hour });
   }
 }

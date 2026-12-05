@@ -2,6 +2,7 @@ import Navi from "@navi/navi";
 import UINode from "@navi/node";
 import { pw } from "@navi/units";
 import { QUEST_CATEGORIES, questCategoryOf, type QuestCategoryID } from "../../content/quests";
+import { t } from "../../content/locales";
 import { UI_THEME } from "../../content/ui";
 import type { ObjectiveState } from "../../quests/objective";
 import type Quests from "../../systems/core/quests";
@@ -36,7 +37,7 @@ type QuestsTab = "active" | "completed";
 function formatDayHour(day: number | undefined, hour: number | undefined) {
   if (day === undefined || hour === undefined) return "";
   const padded = String(hour).padStart(2, "0");
-  return `Day ${day} ${padded}:00`;
+  return `${t("common", "labels.day")} ${day} ${padded}:00`;
 }
 
 function hasRewards(entry: QuestEntry) {
@@ -103,8 +104,8 @@ export function questsPanel(quests: Quests): PanelDef {
     Navi.clear(tabBarHost);
     const ready = quests.readyCount;
     const items: TabItem<QuestsTab>[] = [
-      { id: "active", title: ready > 0 ? `Active (${ready})` : "Active" },
-      { id: "completed", title: "Completed" },
+      { id: "active", title: ready > 0 ? t("ui", "quests.activeCount", { count: ready }) : t("ui", "quests.active") },
+      { id: "completed", title: t("ui", "quests.completed") },
     ];
     tabs(tabBarHost, items, () => tab, (picked) => {
       if (tab === picked) return;
@@ -120,7 +121,7 @@ export function questsPanel(quests: Quests): PanelDef {
     Navi.clear(detailList);
     const entry = selectedId ? quests.get(selectedId) : undefined;
     if (!entry) {
-      text(detailList, "Select a quest from the list.", { color: UI_THEME.colors.muted });
+      text(detailList, t("ui", "quests.selectHint"), { color: UI_THEME.colors.muted });
       return;
     }
 
@@ -131,7 +132,7 @@ export function questsPanel(quests: Quests): PanelDef {
     text(head, entry.def.title, { size: UI_THEME.text.title, color: UI_THEME.colors.title });
     if (isLive) {
       const pinned = quests.isPinned(entry.def.id);
-      const label = pinned ? "Unpin" : "Pin to HUD";
+      const label = pinned ? t("ui", "quests.unpin") : t("ui", "quests.pin");
       button(head, label, () => quests.togglePin(entry.def.id), {
         sprite: pinned ? "red" : "dark",
         compact: true,
@@ -147,22 +148,22 @@ export function questsPanel(quests: Quests): PanelDef {
     if (isLive) {
       const left = quests.hoursLeft(entry);
       if (left !== undefined) {
-        text(detailList, `Time left: ${formatQuestTime(left)}`, { color: UI_THEME.colors.lacking });
+        text(detailList, t("ui", "quests.timeLeft", { time: formatQuestTime(left) }), { color: UI_THEME.colors.lacking });
       }
     }
 
     paragraph(detailList, entry.def.description);
 
-    divider(detailList, "Objectives");
+    divider(detailList, t("common", "labels.objectives"));
     for (const objective of entry.objectives) renderObjective(detailList, objective, entry.status === "completed");
 
     if (hasRewards(entry)) {
-      divider(detailList, "Rewards");
+      divider(detailList, t("ui", "quests.rewards"));
       const rewards = entry.def.rewards!;
       if (rewards.resources) cost(detailList, costEntries(rewards.resources, []));
       if (rewards.plans) {
         for (const plan of rewards.plans) {
-          paragraph(detailList, `• Blueprint: ${plan}`, { color: UI_THEME.colors.muted });
+          paragraph(detailList, t("ui", "quests.blueprint", { plan: plan }), { color: UI_THEME.colors.muted });
         }
       }
       if (rewards.notes) {
@@ -175,7 +176,7 @@ export function questsPanel(quests: Quests): PanelDef {
     if (isLive) {
       const actions = row(detailList, { fit: true });
       const consumes = entry.objectives.some((objective) => objective.consumes);
-      const claimLabel = consumes ? "Turn in & Claim" : "Claim Reward";
+      const claimLabel = consumes ? t("ui", "quests.turnInClaim") : t("ui", "quests.claimReward");
       const ready = entry.status === "ready";
       button(actions, claimLabel, () => tryClaim(entry), {
         sprite: ready ? "red" : "dark",
@@ -193,8 +194,8 @@ export function questsPanel(quests: Quests): PanelDef {
     confirm(panelWindow, prompt.question, () => quests.claim(entry.def.id), {
       title: prompt.title,
       width: QUESTS_PANEL.confirmWidth,
-      yes: prompt.yes ?? "Confirm",
-      no: prompt.no ?? "Cancel",
+      yes: prompt.yes ?? t("common", "buttons.confirm"),
+      no: prompt.no ?? t("common", "buttons.cancel"),
       details: prompt.details
         ? (content) => {
             for (const line of prompt.details!) paragraph(content, `• ${line}`, { color: UI_THEME.colors.muted });
@@ -205,19 +206,21 @@ export function questsPanel(quests: Quests): PanelDef {
 
   function renderStatus(parent: UINode, entry: QuestEntry) {
     if (entry.status === "ready") {
-      text(parent, "Ready to claim", { color: UI_THEME.colors.gain });
+      text(parent, t("ui", "quests.readyToClaim"), { color: UI_THEME.colors.gain });
       return;
     }
     if (entry.status === "active") {
-      text(parent, "In progress", { color: UI_THEME.colors.muted });
+      text(parent, t("ui", "quests.inProgress"), { color: UI_THEME.colors.muted });
       return;
     }
     const stamp = formatDayHour(entry.finishedDay, entry.finishedHour);
     if (entry.status === "completed") {
-      text(parent, stamp ? `Completed · ${stamp}` : "Completed", { color: UI_THEME.colors.gain });
+      const done = t("ui", "quests.completed");
+      text(parent, stamp ? `${done} · ${stamp}` : done, { color: UI_THEME.colors.gain });
       return;
     }
-    text(parent, stamp ? `Failed · ${stamp}` : "Failed", { color: UI_THEME.colors.lacking });
+    const failed = t("ui", "quests.failed");
+    text(parent, stamp ? `${failed} · ${stamp}` : failed, { color: UI_THEME.colors.lacking });
   }
 
   function renderObjective(parent: UINode, objective: ObjectiveState, forceMet: boolean) {
@@ -226,7 +229,7 @@ export function questsPanel(quests: Quests): PanelDef {
     const line = row(parent, { align: "between", gap: UI_THEME.spacing.gap });
     const left = row(line, { fit: true, gap: UI_THEME.spacing.gap });
     objectiveCheckbox(left, met, QUESTS_PANEL.checkboxSize);
-    const suffix = objective.consumes && !forceMet ? " (delivered)" : "";
+    const suffix = objective.consumes && !forceMet ? t("ui", "quests.deliveredSuffix") : "";
     text(left, `${objective.label}${suffix}`, {
       color: met ? UI_THEME.colors.muted : UI_THEME.colors.text,
     });
@@ -255,7 +258,7 @@ export function questsPanel(quests: Quests): PanelDef {
     detailList = scrollList(layout, { width: detailWidth, height: QUESTS_PANEL.height, autoScroll: true });
 
     if (entries.length === 0) {
-      const empty = tab === "active" ? "No active quests." : "No finished quests yet.";
+      const empty = tab === "active" ? t("ui", "quests.emptyActive") : t("ui", "quests.emptyCompleted");
       text(list, empty, { color: UI_THEME.colors.muted });
       renderDetail();
       return;
@@ -277,7 +280,7 @@ export function questsPanel(quests: Quests): PanelDef {
 
   function addListItem(parent: UINode, entry: QuestEntry) {
     let label = entry.def.title;
-    if (entry.status === "failed") label = `[Failed] ${label}`;
+    if (entry.status === "failed") label = `[${t("ui", "quests.failed")}] ${label}`;
     else if (quests.isPinned(entry.def.id)) label = `• ${label}`;
 
     const item = button(
@@ -317,8 +320,12 @@ export function questsPanel(quests: Quests): PanelDef {
 
   return {
     id: "quests",
-    title: "Journal",
-    label: "Quests",
+    get title() {
+      return t("ui", "quests.title");
+    },
+    get label() {
+      return t("ui", "quests.label");
+    },
     bar: "top",
     action: "toggleQuests",
     width: QUESTS_PANEL.width,

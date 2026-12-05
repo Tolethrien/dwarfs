@@ -12,6 +12,7 @@ import Workforce from "../../systems/dwarfs/workforce";
 import Transport from "../../systems/mine/transport";
 import AghUI from "../../ui/buildings/agh";
 import { toast } from "../../ui/elements/toast";
+import type { SaveIn, SaveOut, SavedProps } from "../../save/saveFile";
 
 // telemetry: for the session recording
 export interface AghResearched {
@@ -31,6 +32,12 @@ export default class Agh extends PragmaComponent {
   declare private store: Stock;
   declare private window: AghUI;
   declare private events: GameEvents; // telemetry: research signal
+  private saved: SaveIn | undefined;
+
+  constructor(internal: InternalPCProps, props: SavedProps = {}) {
+    super(internal);
+    this.saved = props.saved;
+  }
 
   awake(): void {
     this.transport = this.scene.getSystem(Transport);
@@ -39,6 +46,10 @@ export default class Agh extends PragmaComponent {
     this.workforce = this.scene.getSystem(Workforce);
     this.store = this.scene.sharedData.require(CAMP_STORE);
     this.events = this.scene.getSystem(GameEvents); // telemetry: research signal
+    if (this.saved) {
+      this.load(this.saved);
+      this.saved = undefined;
+    }
     this.onActorEvent("open", () => this.open());
     this.window = new AghUI({
       connected: () => this.isConnected,
@@ -61,6 +72,22 @@ export default class Agh extends PragmaComponent {
 
   destroy(): void {
     this.window.close();
+  }
+
+  // what the research gave (plans, gear levels) is in their own owners' saves, it isn't applied again
+  public save(out: SaveOut) {
+    out.map(this.levels, (id, level) => {
+      out.enumId("agh", id);
+      out.u8(level);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const id = saved.tryEnumId("agh");
+      const level = saved.u8();
+      if (id !== undefined) this.levels.set(id, level);
+    });
   }
 
   public open() {

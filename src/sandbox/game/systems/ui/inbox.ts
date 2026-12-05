@@ -4,6 +4,7 @@ import { formatAmount, ResourcesID } from "../../content/resources";
 import Calendar from "../core/calendar";
 import GameEvents from "../core/gameEvents";
 import GameUI from "./gameUI";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 const INBOX = {
   max: 50,
@@ -13,7 +14,8 @@ export interface InboxSignals {
   push: Signal<InboxMessage>;
 }
 
-export type InboxKind = "info" | "warning" | "important";
+const INBOX_KINDS = ["info", "warning", "important"] as const;
+export type InboxKind = (typeof INBOX_KINDS)[number];
 
 export interface InboxAction {
   label: string;
@@ -48,6 +50,8 @@ export default class Inbox extends PragmaSystem {
   awake(): void {
     this.calendar = this.scene.getSystem(Calendar);
     this.gameUI = this.scene.getSystem(GameUI);
+    const saved = savedSection(this.scene, "inbox");
+    if (saved) this.load(saved);
     const events = this.scene.getSystem(GameEvents);
     this.connect(events.inbox.push, (message) => this.push(message));
     this.connect(events.biomes.discovered, (found) =>
@@ -71,6 +75,36 @@ export default class Inbox extends PragmaSystem {
         title: `Stone shipment: ${formatAmount(ResourcesID.stone, sent.stone)} for ${formatAmount(ResourcesID.beer, sent.beer)} beer`,
       }),
     );
+  }
+
+  // the texts as they were written, an action's button is gone
+  public save(out: SaveOut) {
+    out.u32(this.nextId);
+    out.list(this.list, (entry) => {
+      out.u32(entry.id);
+      out.u32(entry.day);
+      out.u8(entry.hour);
+      out.string(entry.kind);
+      out.string(entry.title);
+      out.maybe(entry.body, (body) => out.string(body));
+      out.bool(entry.read);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    this.nextId = saved.u32();
+    saved.readEach(() => {
+      const entry: InboxEntry = {
+        id: saved.u32(),
+        day: saved.u32(),
+        hour: saved.u8(),
+        kind: saved.oneOf(INBOX_KINDS),
+        title: saved.string(),
+        body: saved.maybe(() => saved.string()),
+        read: saved.bool(),
+      };
+      this.list.push(entry);
+    });
   }
 
   public get entries(): readonly InboxEntry[] {

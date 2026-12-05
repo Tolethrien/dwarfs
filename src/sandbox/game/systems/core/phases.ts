@@ -5,6 +5,7 @@ import Conditions from "./conditions";
 import Director from "./director";
 import GameEvents from "./gameEvents";
 import PlayerStats from "./playerStats";
+import { savedSection, type SaveOut } from "../../save/saveFile";
 
 export interface PhasesSignals {
   changed: Signal<PhaseID>;
@@ -23,6 +24,12 @@ export default class Phases extends PragmaSystem {
     this.director = this.scene.getSystem(Director);
     this.events = this.scene.getSystem(GameEvents);
     this.playerStats = this.scene.getSystem(PlayerStats);
+    const saved = savedSection(this.scene, "phases");
+    if (saved) this.active = saved.enumId("phases");
+  }
+
+  public save(out: SaveOut) {
+    out.enumId("phases", this.active);
   }
 
   start(): void {

@@ -41,7 +41,8 @@ export default class MapGenDebug extends PragmaSystem {
         { key: "seed", control: control.number(1), value: AxiomMath.randomInt(MAP_GEN_DEBUG.seeds.min, MAP_GEN_DEBUG.seeds.max) },
       ], (args) => {
         Pragma.deleteScene(MAP_GEN_DEBUG.scene);
-        startGame(Number(args.seed));
+        const seed = Number(args.seed);
+        void window.API.SAVE.newSlot(seed).then((slot) => startGame({ slot: slot, seed: seed }));
       }),
     ]);
     const common = { applies: MAP_GEN_DEBUG.applies, skip: MAP_GEN_DEBUG.skip, nameOf };

@@ -7,7 +7,8 @@ import { BlocksID } from "../../content/blocks";
 import { SORT_ORDER } from "../../content/render";
 import MagicBarrierMaterial from "../../gpu/magicBarrier";
 import { WORLD } from "../../sceneData";
-import Calendar, { type Alarm } from "../../systems/core/calendar";
+import Calendar, { atHour, type Alarm } from "../../systems/core/calendar";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 import BallPhysics from "../../systems/world/ballPhysics";
 import Discovery from "../../systems/world/discovery";
 import type { Hit } from "../../systems/world/terrain";
@@ -101,6 +102,9 @@ export default class BarrierField extends PragmaComponent {
   private pulse = 1;
   private burnSparkTimer = 0;
   private alarm: Alarm | undefined;
+  // a loaded barrier stands whole at once and goes when it would have
+  private loadedEnd: number | undefined;
+  private captureOnFirstStep = false;
   declare private world: World;
   declare private physics: BallPhysics;
   declare private discovery: Discovery;
@@ -132,14 +136,43 @@ export default class BarrierField extends PragmaComponent {
       this.rings.push(buildVoxelRing(this.world, this.centerTile.x, this.centerTile.y, radius));
     }
 
-    this.phase = "swelling";
     this.phaseTime = 0;
-    this.swellRadius = 1;
     this.dissolve = 0;
     this.pulse = 1;
     this.registerBodies();
+    const loadedEnd = this.loadedEnd;
+    this.loadedEnd = undefined;
+    if (loadedEnd !== undefined) {
+      this.phase = "active";
+      this.swellRadius = this.radius;
+      this.captureOnFirstStep = true;
+      this.alarm = this.calendar.alarm(atHour(loadedEnd), () => this.beginDissolve());
+      return;
+    }
+    this.phase = "swelling";
+    this.swellRadius = 1;
     this.revealRing(1);
     this.alarm = this.calendar.alarm({ after: this.durationHours }, () => this.beginDissolve());
+  }
+
+  // one already dissolving is gone in a moment, it isn't saved
+  public get isLasting() {
+    return this.phase !== "dissolving" && this.alarm?.at !== undefined;
+  }
+
+  public save(out: SaveOut) {
+    out.point(this.actor.transform.getPosition());
+    out.u16(this.radius);
+    out.f64(this.durationHours);
+    out.f64(this.alarm?.at as number);
+  }
+
+  public static read(saved: SaveIn) {
+    return { position: saved.point(), radius: saved.u16(), durationHours: saved.f64() };
+  }
+
+  public load(saved: SaveIn) {
+    this.loadedEnd = saved.f64();
   }
 
   destroy(): void {
@@ -226,6 +259,10 @@ export default class BarrierField extends PragmaComponent {
     if (this.phase !== "active") return;
     const full = this.fullRing;
     if (!full) return;
+    if (this.captureOnFirstStep) {
+      this.captureOnFirstStep = false;
+      this.captureLoadedBalls(full);
+    }
 
     for (const ball of this.captured) {
       if (!ball.actor.scene) this.captured.delete(ball);
@@ -334,6 +371,25 @@ export default class BarrierField extends PragmaComponent {
       const tile = this.world.worldToTile(ball.actor.transform.getPosition());
       const index = this.world.tileIndex(tile.x, tile.y);
       if (index !== -1 && full.inside.has(index)) this.captured.add(ball);
+    }
+  }
+
+  // silent: loaded balls already inside stay trapped without firing entry VFX or escaping through the wall
+  private captureLoadedBalls(full: VoxelRing) {
+    const center = this.actor.transform.getPosition();
+    for (const ball of this.physics.all) {
+      const pos = ball.actor.transform.getPosition();
+      const tile = this.world.worldToTile(pos);
+      const index = this.world.tileIndex(tile.x, tile.y);
+      if (index === -1) continue;
+      if (full.inside.has(index)) {
+        this.captured.add(ball);
+        continue;
+      }
+      if (!full.wall.has(index)) continue;
+      const outward = (pos.x - center.x) * ball.velocity.x + (pos.y - center.y) * ball.velocity.y;
+      if (outward > 0) this.captured.add(ball);
+      else this.entering.add(ball);
     }
   }
 

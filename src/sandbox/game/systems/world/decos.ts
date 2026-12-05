@@ -9,7 +9,7 @@ import { RENDER_SHEET, SORT_ORDER } from "../../content/render";
 import { shine } from "../../components/common/lamp";
 import Glow from "../../gpu/glow";
 import StructurePlan from "../../gpu/structurePlan";
-import { WORLD } from "../../sceneData";
+import { LOADED_SAVE, WORLD } from "../../sceneData";
 import type World from "../../world/world";
 import type { DecoPlacement } from "../../world/world";
 import Discovery from "./discovery";
@@ -42,6 +42,13 @@ export default class Decos extends PragmaSystem {
     const events = this.scene.getSystem(GameEvents);
     this.connect(events.terrain.mined, (tile) => this.updateAround(tile.gx, tile.gy));
     this.connect(events.terrain.changed, (tile) => this.updateAround(tile.gx, tile.gy));
+    if (this.scene.sharedData.has(LOADED_SAVE)) this.pruneAll();
+  }
+
+  // the decos come again from the seed, the ones whose rock is gone fall as they did in the game
+  private pruneAll() {
+    const width = this.world.mapInTiles.width;
+    for (const index of [...this.world.decos.keys()]) this.prune(index % width, Math.floor(index / width));
   }
 
   public refreshGlow() {

@@ -3,6 +3,7 @@ import UINode from "@navi/node";
 import { Tweens } from "@navi/tween";
 import { auto, pw, px } from "@navi/units";
 import { COLOR } from "@axiom/color";
+import { t } from "../../content/locales";
 import { UI_SHEET, UI_THEME } from "../../content/ui";
 import {
   BUILD_CATEGORIES,
@@ -42,10 +43,7 @@ const BUILD_MENU = {
   hamburgerBarGap: 3,
 };
 
-const LAYER_TITLES: Record<BuildLayer, string> = {
-  main: "Main",
-  deco: "Deco",
-};
+const LAYERS: readonly BuildLayer[] = ["main", "deco"];
 
 export default class BuildMenu {
   private readonly expandButton: UIButton;
@@ -76,14 +74,14 @@ export default class BuildMenu {
     this.categories = row(nav, { fit: true, gap: 4 });
 
     const tools = row(header, { fit: true, gap: 4 });
-    const removeButton = button(tools, "Remove", () => this.buildMode.toggleRemoving(), {
+    const removeButton = button(tools, () => t("common", "buttons.remove"), () => this.buildMode.toggleRemoving(), {
       selected: () => this.buildMode.removing,
       sprite: "dark",
       compact: true,
       tag: "build:remove",
     });
-    tooltip(removeButton, "Click a structure or drag over rails to remove");
-    const collapseButton = this.createHamburgerButton("Hide build menu");
+    tooltip(removeButton, () => t("ui", "buildMenu.removeTip"));
+    const collapseButton = this.createHamburgerButton(() => t("ui", "buildMenu.hideTip"));
     Navi.append(collapseButton, tools);
 
     this.addRule(this.panel, UI_SHEET.dividerRedThin, BUILD_MENU.dividerHeight);
@@ -168,8 +166,8 @@ export default class BuildMenu {
 
   private showLayers() {
     Navi.clear(this.layers);
-    for (const layer of Object.keys(LAYER_TITLES) as BuildLayer[]) {
-      button(this.layers, LAYER_TITLES[layer], () => this.pickLayer(layer), {
+    for (const layer of LAYERS) {
+      button(this.layers, () => t("ui", `buildMenu.layers.${layer}`), () => this.pickLayer(layer), {
         selected: this.buildMode.layer === layer,
         sprite: "dark",
         compact: true,
@@ -207,7 +205,7 @@ export default class BuildMenu {
     Navi.clear(this.elements);
     const category = this.buildMode.category;
     if (category === undefined) {
-      text(this.elements, "Nothing here yet", { color: UI_THEME.colors.muted, size: BUILD_MENU.cardSubSize });
+      text(this.elements, t("ui", "buildMenu.nothingHere"), { color: UI_THEME.colors.muted, size: BUILD_MENU.cardSubSize });
       Navi.markLayoutDirty();
       return;
     }
@@ -261,7 +259,7 @@ export default class BuildMenu {
     });
 
     if (locked) {
-      text(card, "Locked", { color: UI_THEME.paper.inkDisabled, size: BUILD_MENU.cardSubSize });
+      text(card, t("common", "labels.locked"), { color: UI_THEME.paper.inkDisabled, size: BUILD_MENU.cardSubSize });
       if (lacking.length > 0) tooltip(card, lacking.join(", "));
       return;
     }
@@ -269,7 +267,7 @@ export default class BuildMenu {
     const price = this.buildMode.costOf(element);
     const entries = costEntries(price, this.missing(price));
     if (entries.length === 0) {
-      text(card, "Free", { color: UI_THEME.paper.inkMuted, size: BUILD_MENU.cardSubSize });
+      text(card, t("common", "labels.free"), { color: UI_THEME.paper.inkMuted, size: BUILD_MENU.cardSubSize });
     } else {
       cost(card, entries, true);
     }
@@ -277,14 +275,14 @@ export default class BuildMenu {
   }
 
   private createExpandButton() {
-    const node = this.createHamburgerButton("Show build menu");
+    const node = this.createHamburgerButton(() => t("ui", "buildMenu.showTip"));
     node.position = { x: px(0), y: px(BUILD_MENU.bottomMargin) };
     node.style.anchorX = "center";
     node.style.anchorY = "end";
     return node;
   }
 
-  private createHamburgerButton(tip: string) {
+  private createHamburgerButton(tip: string | (() => string)) {
     const props = buttonProps({ sprite: "dark" });
     props.size = { width: px(BUILD_MENU.hamburgerSize), height: px(BUILD_MENU.hamburgerSize) };
     props.style = {

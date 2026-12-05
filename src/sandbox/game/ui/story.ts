@@ -3,6 +3,7 @@ import UINode from "@navi/node";
 import { Tweens } from "@navi/tween";
 import { auto, ph, pw, px, type Unit } from "@navi/units";
 import { COLOR } from "@axiom/color";
+import { t } from "../content/locales";
 import { UI_THEME } from "../content/ui";
 import type { ObjectiveProgress } from "../quests/objective";
 import { button, runClicked } from "./elements/button";
@@ -22,12 +23,12 @@ import { CoroutineAnswer } from "@engine/coroutines/coroutine";
 // black strips over and under the view while the player has no control; skip: the corner button's
 // distance from the screen's top right; checklistTop: below the Skip button at top-right
 const STORY_UI = {
-  popup: { width: 460, close: "Got it" },
+  popup: { width: 460 },
   directive: { width: 560, inputWidth: 320, maxLength: 24 },
   fromBottom: 25,
   pulse: { amount: 0.04, ms: 1400 },
   letterbox: { height: 64, outMs: 500 },
-  skip: { label: "Skip", margin: 16 },
+  skip: { margin: 16 },
   checklist: { top: 72, hintWidth: 230 },
 };
 
@@ -51,6 +52,8 @@ export interface StoryDirective {
   title: string;
   salutation: string;
   lines: string[];
+  signature?: string;
+  hint?: { title: string; text: string };
   divider: string;
   prompt: string;
   placeholder: string;
@@ -88,7 +91,7 @@ export default class StoryUI {
         style: { anchorX: "end", anchorY: "start", backgroundColor: UI_THEME.colors.transparent, zIndex: 2 },
       }),
     );
-    button(this.skip, skip.label, () => this.onSkip?.());
+    button(this.skip, () => t("common", "buttons.skip"), () => this.onSkip?.());
     this.skip.setActive(false);
     this.offerBar = createOfferBar(ph(STORY_UI.fromBottom));
     this.checklistPanel = Navi.append(
@@ -109,7 +112,7 @@ export default class StoryUI {
       }),
     );
     this.checklistPanel.tags.add("story:checklist");
-    text(this.checklistPanel, "Objectives", {
+    text(this.checklistPanel, () => t("common", "labels.objectives"), {
       color: UI_THEME.paper.inkRed,
       size: UI_THEME.text.header,
       font: UI_THEME.font.display,
@@ -164,7 +167,7 @@ export default class StoryUI {
     this.owned = over !== undefined;
     const content = window.open();
     for (const line of popup.lines) paragraph(content, line);
-    button(content, STORY_UI.popup.close, () => window.close());
+    button(content, t("common", "buttons.gotIt"), () => window.close());
     return closed;
   }
 
@@ -198,6 +201,11 @@ export default class StoryUI {
       font: UI_THEME.font.display,
     });
     for (const line of directive.lines) paragraph(content, line, { color: paper.ink });
+    if (directive.signature !== undefined) paragraph(content, directive.signature, { color: paper.inkRed });
+    if (directive.hint !== undefined) {
+      divider(content, directive.hint.title, true);
+      paragraph(content, directive.hint.text, { color: paper.inkMuted });
+    }
     divider(content, directive.divider, true);
     paragraph(content, directive.prompt, { color: paper.inkMuted });
     const trySign = () => {

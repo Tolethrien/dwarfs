@@ -30,6 +30,7 @@ import { shaftFitsMap, shaftLimit } from "./rules/shaftRules";
 import { stationSpacing, type StationPlacement } from "./rules/stationSpacing";
 import { uniqueBuilding } from "./rules/uniqueBuilding";
 import { boxShape, rectShape, tilesOfShape, type BuildLayer } from "./space";
+import type { BuildElementID } from "../content/build";
 import { drag } from "./tools/drag";
 import { fixed } from "./tools/fixed";
 import { removeTool } from "./tools/remove";
@@ -53,6 +54,8 @@ interface ShaftLauncherPlacement extends Placement {
 }
 
 export interface StructureBlueprintConfig {
+  // what a save keeps of a structure, its look and numbers come back from here
+  readonly element: BuildElementID;
   readonly name: string;
   readonly cost: ResourceCost;
   readonly size: Size2D;
@@ -292,7 +295,30 @@ export function railTool(cost: ResourceCost): BuildTool {
   });
 }
 
+const STRUCTURE_CONFIGS = new Map<BuildElementID, StructureBlueprintConfig>();
+
+export function structureConfig(element: BuildElementID) {
+  const config = STRUCTURE_CONFIGS.get(element);
+  assert(config !== undefined, `No structure is built as element ${element}`);
+  return config;
+}
+
+export function makeStructure(config: StructureBlueprintConfig, rect: Rect) {
+  return new Structure({
+    element: config.element,
+    name: config.name,
+    rect: rect,
+    layer: config.layer ?? "main",
+    solid: config.solid,
+    oneWay: config.oneWay,
+    hp: config.hp,
+    returnCost: config.returnCost,
+    look: config.look,
+  });
+}
+
 export function structureTool(config: StructureBlueprintConfig): BuildTool {
+  STRUCTURE_CONFIGS.set(config.element, config);
   const layer = config.layer ?? "main";
   const allowRails = config.allowRails ?? false;
   const rules: BuildRule<StructurePlacement>[] = [
@@ -326,17 +352,7 @@ export function structureTool(config: StructureBlueprintConfig): BuildTool {
     },
     rules: rules,
     build(placement, ctx) {
-      const actor = new Structure({
-        name: config.name,
-        rect: placement.rect,
-        layer: layer,
-        solid: config.solid,
-        oneWay: config.oneWay,
-        hp: config.hp,
-        returnCost: config.returnCost,
-        look: config.look,
-      });
-      ctx.scene.spawnActor(actor);
+      ctx.scene.spawnActor(makeStructure(config, placement.rect));
     },
   });
 }

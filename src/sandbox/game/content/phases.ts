@@ -1,6 +1,7 @@
 import type Condition from "../conditions/condition";
 import { questCompleted } from "../conditions/questCompleted";
 import type { CameraZone } from "../systems/core/director";
+import { t } from "./locales";
 import { QuestID } from "./quests";
 
 // the ids go to the save, keep them stable
@@ -20,12 +21,16 @@ export const PHASE_IDS = Object.values(PhaseID).filter((id) => typeof id === "nu
 
 export const PHASES: Record<PhaseID, PhaseData> = {
   [PhaseID.phase1]: {
-    name: "Phase 1 — Camp Grotto",
+    get name() {
+      return t("content", "phases.phase1");
+    },
     cameraZone: "phase1",
   },
   [PhaseID.phase2]: {
-    name: "Phase 2 — Deep Mine",
+    get name() {
+      return t("content", "phases.phase2");
+    },
     cameraZone: "all",
-    requires: questCompleted(QuestID.phase1Camp, "Complete Establish the Camp"),
+    requires: questCompleted(QuestID.phase1Camp, () => t("content", "requirements.completePhase1Camp")),
   },
 };

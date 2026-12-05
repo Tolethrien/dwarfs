@@ -2,7 +2,9 @@ import { BLOCKS, BlocksID } from "../content/blocks";
 import { BackgroundsID } from "../content/backgrounds";
 import { BiomesID } from "../content/biomes";
 import type { DecoLayer, DecosID, DecoSupport } from "../content/decorations";
+import { assert } from "@axiom/utils";
 import { packTile, tileLook, tileType } from "./tile";
+import type { SaveIn, SaveOut } from "../save/saveFile";
 
 export interface DecoPlacement {
   id: DecosID;
@@ -219,6 +221,51 @@ export default class World {
     if (index === -1) return;
     if (value <= 0) this.damage.delete(index);
     else this.damage.set(index, value);
+  }
+
+  // the rest (biomes, their areas, the camp's wall, the decos) comes again from the seed
+  save(out: SaveOut) {
+    out.u32(this.totalTiles);
+    out.u32(this.discovered.length);
+    out.array(this.solid);
+    out.array(this.backgrounds);
+    out.array(this.discovered);
+    out.map(this.damage, (index, value) => {
+      out.u32(index);
+      out.f64(value);
+    });
+    out.list(this.locked, (index) => out.u32(index));
+    out.u32(this.shaftDepth);
+  }
+
+  // over a map generated from the save's seed
+  load(saved: SaveIn) {
+    const tiles = saved.u32();
+    assert(tiles === this.totalTiles, `The save's map has ${tiles} tiles, the world ${this.totalTiles}`);
+    const fogLength = saved.u32();
+    assert(fogLength === this.discovered.length, `The save's fog has ${fogLength} entries, the world ${this.discovered.length}`);
+    this.loadLayer(this.solid, saved.u16Array(tiles), saved, "blocks");
+    this.loadLayer(this.backgrounds, saved.u16Array(tiles), saved, "backgrounds");
+    saved.readInto(this.discovered);
+    this.damage.clear();
+    saved.readEach(() => this.damage.set(saved.u32(), saved.f64()));
+    this.locked.clear();
+    saved.readEach(() => this.locked.add(saved.u32()));
+    this.shaftDepth = saved.u32();
+  }
+
+  private loadLayer(target: Uint16Array, source: Uint16Array, saved: SaveIn, key: "blocks" | "backgrounds") {
+    if (saved.isIdentity(key)) {
+      target.set(source);
+      return;
+    }
+    const table = saved.remapTable(key);
+    for (let index = 0; index < source.length; index++) {
+      const raw = tileType(source[index]);
+      const mapped = table[raw];
+      assert(mapped !== undefined && mapped !== -1, `The save has ${key} id ${raw}, a name the game no longer knows`);
+      target[index] = packTile(mapped, tileLook(source[index]));
+    }
   }
 
   worldToTile(position: Position2D): Position2D {

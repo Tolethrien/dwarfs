@@ -15,6 +15,7 @@ import GameEvents from "../../systems/core/gameEvents";
 import { toast } from "../../ui/elements/toast";
 import Drinker from "../dwarfs/drinker";
 import Traits from "../dwarfs/traits";
+import type { SaveIn, SaveOut, SavedProps } from "../../save/saveFile";
 
 export interface TavernSignals {
   arrived: Signal<Dwarf[]>;
@@ -38,6 +39,12 @@ export default class Tavern extends PragmaComponent {
   declare private store: Stock;
   declare private calendar: Calendar;
   declare private window: TavernUI;
+  private saved: SaveIn | undefined;
+
+  constructor(internal: InternalPCProps, props: SavedProps = {}) {
+    super(internal);
+    this.saved = props.saved;
+  }
 
   awake(): void {
     this.roster = this.scene.getSystem(Roster);
@@ -59,7 +66,12 @@ export default class Tavern extends PragmaComponent {
     });
     // here, not in start: whoever looks once the tavern is alive finds them; the intro holds the
     // clock, so theirs don't run out before it ends
-    for (const main of TAVERN.startApplications) this.apply(this.roster.create(main, DwarfRank.worker));
+    if (this.saved) {
+      this.load(this.saved);
+      this.saved = undefined;
+    } else {
+      for (const main of TAVERN.startApplications) this.apply(this.roster.create(main, DwarfRank.worker));
+    }
     this.connect(this.events.calendar.hourStarted, () => this.expire());
   }
 
@@ -75,6 +87,23 @@ export default class Tavern extends PragmaComponent {
     this.alarm?.cancel();
     this.alarm = undefined;
     this.window.close();
+  }
+
+  public save(out: SaveOut) {
+    out.u32(this.arrivals);
+    out.list(this.applications, (dwarf) => {
+      out.nested((inner) => dwarf.save(inner));
+      out.f64(this.expiresAt.get(dwarf) as number);
+    });
+  }
+
+  private load(saved: SaveIn) {
+    this.arrivals = saved.u32();
+    saved.readEach(() => {
+      const dwarf = this.roster.loadDwarf(saved.nested());
+      this.applications.push(dwarf);
+      this.expiresAt.set(dwarf, saved.f64());
+    });
   }
 
   public open() {

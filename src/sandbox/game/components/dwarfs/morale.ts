@@ -4,6 +4,7 @@ import { assert } from "@axiom/utils";
 import { TraitsID } from "../../content/traits";
 import Effects from "./effects";
 import Traits from "./traits";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 // work and tavern: points a full hour; min, max and rate: the base the effects (moraleMin, moraleMax,
 // moraleRate) build on, rate 0.1 is 10% faster both ways; below tiredBelow a dwarf gets Tired, at
@@ -27,6 +28,14 @@ export interface MoraleRange {
 
 export default class Morale extends PragmaComponent {
   public value = MORALE.start;
+
+  public save(out: SaveOut) {
+    out.f64(this.value);
+  }
+
+  public load(saved: SaveIn) {
+    this.value = saved.f64();
+  }
 
   public get range(): MoraleRange {
     const effects = this.getSibling(Effects);

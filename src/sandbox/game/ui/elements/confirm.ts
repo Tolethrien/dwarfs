@@ -1,4 +1,5 @@
 import type UINode from "@navi/node";
+import { t } from "../../content/locales";
 import { UI_THEME } from "../../content/ui";
 import { button } from "./button";
 import { row } from "./row";
@@ -27,7 +28,7 @@ export function confirm(
   const dialog = new UIWindow({
     kind: "modal",
     width: options.width ?? UI_THEME.confirm.width,
-    title: options.title ?? "Are you sure?",
+    title: options.title ?? t("common", "labels.areYouSure"),
     dim: true,
     blur: true,
     required: options.required,
@@ -42,7 +43,7 @@ export function confirm(
   const answers = row(content);
   button(
     answers,
-    options.yes ?? "Yes",
+    options.yes ?? t("common", "buttons.yes"),
     () => {
       answered = true;
       dialog.close();
@@ -50,6 +51,6 @@ export function confirm(
     },
     { selected: true },
   );
-  button(answers, options.no ?? "No", () => dialog.close());
+  button(answers, options.no ?? t("common", "buttons.no"), () => dialog.close());
   return dialog;
 }

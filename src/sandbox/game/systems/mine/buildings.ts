@@ -21,13 +21,16 @@ import {
   type ShaftSide,
 } from "../../world/buildingShape";
 import { SURFACE } from "../../content/surface";
-import { isIntroEnabled } from "../../content/events/storyEvents";
+import { introAhead } from "../../content/events/storyEvents";
 import GameGlobals from "../../gpu/gameGlobals";
 import GameEvents from "../core/gameEvents";
 import Terrain from "../world/terrain";
 import Transport from "./transport";
 import Vfx from "../world/vfx";
+import { savedSection, type SaveIn, type SaveOut } from "../../save/saveFile";
 
+const BUILDING_MODES = ["surface", "shaft", "free"] as const;
+const SHAFT_SIDES = ["left", "right"] as const;
 const HQ_OFFSET = 50;
 
 interface Built {
@@ -60,8 +63,40 @@ export default class Buildings extends PragmaSystem {
     this.terrain = this.scene.getSystem(Terrain);
     this.transport = this.scene.getSystem(Transport);
     this.vfx = this.scene.getSystem(Vfx);
-    const showAtStart = !isIntroEnabled();
+    const saved = savedSection(this.scene, "buildings");
+    if (saved) {
+      this.load(saved);
+      return;
+    }
+    const showAtStart = !introAhead(this.scene);
     this.build(BuildingsID.headquarters, this.surfacePlace(BuildingsID.headquarters, "right", HQ_OFFSET), showAtStart);
+  }
+
+  public save(out: SaveOut) {
+    out.map(this.built, (id, built) => {
+      out.enumId("buildings", id);
+      out.string(built.place.mode);
+      out.string(built.place.side);
+      out.box(built.place.base);
+      out.box(built.place.reserve);
+      out.bool(built.actor.getVisibility());
+      out.nested((inner) => built.actor.save(inner));
+    });
+  }
+
+  // their rooms, islands and connectors are in the saved map already
+  private load(saved: SaveIn) {
+    saved.readEach(() => {
+      const id = saved.enumId("buildings");
+      const place: BuildingPlace = {
+        mode: saved.oneOf(BUILDING_MODES),
+        side: saved.oneOf(SHAFT_SIDES),
+        base: saved.box(),
+        reserve: saved.box(),
+      };
+      const shown = saved.bool();
+      this.raise(id, place, shown, saved.nested());
+    });
   }
 
   update(): void {
@@ -209,18 +244,22 @@ export default class Buildings extends PragmaSystem {
       }
       for (const connector of buildingConnectors(place.base)) this.terrain.place(connector.x, connector.y, BlocksID.rail);
     }
+    this.raise(id, place, shown);
+    this.events.buildings.changed.emit(undefined);
+    if (shown) this.events.buildings.built.emit(id);
+  }
+
+  private raise(id: BuildingsID, place: BuildingPlace, shown: boolean, saved?: SaveIn) {
     const tile = this.terrain.tile;
     const base = place.base;
-    const ground = inMine ? 0 : SURFACE.ground;
+    const ground = place.mode === "surface" ? SURFACE.ground : 0;
     const middle = { x: (base.x + base.w / 2) * tile, y: (base.y + base.h / 2) * tile - ground };
-    const building = new Building({ id: id, place: place, position: middle });
+    const building = new Building({ id: id, place: place, position: middle, saved: saved });
     building.setVisibility(shown);
     this.built.set(id, { place: place, actor: building });
     this.maskMist();
     if (shown) this.transport.setDoor(id, place);
     this.scene.spawnActor(building);
-    this.events.buildings.changed.emit(undefined);
-    if (shown) this.events.buildings.built.emit(id);
   }
 
   // its room stays dug out; the headquarters only hides, it keeps the store

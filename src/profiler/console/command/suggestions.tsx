@@ -31,7 +31,7 @@ export default function Suggestions(props: { onPick: (index: number) => void }) 
   return (
     <Show when={completion.state().open}>
       <div
-        class="absolute bottom-full left-0 right-0 overflow-y-auto border border-b-0 border-outline bg-panel text-body shadow-lg"
+        class="absolute bottom-full left-0 right-0 z-[60] overflow-y-auto border border-b-0 border-outline bg-panel text-body shadow-lg"
         style={{ "max-height": `${SUGGESTIONS.maxRows * SUGGESTIONS.rowHeight}px` }}
         // keeps focus in the input, a blur would close the list before the click lands
         onMouseDown={(event) => event.preventDefault()}

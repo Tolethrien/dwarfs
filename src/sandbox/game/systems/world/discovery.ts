@@ -7,7 +7,7 @@ import { STRUCTURES } from "../../content/structures";
 import { craterCenter } from "../../world/shaftShape";
 import GameGlobals from "../../gpu/gameGlobals";
 import { WORLD_FOG } from "../../world/world";
-import { WORLD } from "../../sceneData";
+import { LOADED_SAVE, WORLD } from "../../sceneData";
 import type World from "../../world/world";
 import BallPhysics from "./ballPhysics";
 
@@ -22,11 +22,15 @@ export default class Discovery extends PragmaSystem {
   private fog = true;
   private light = false;
   private readonly world: World;
+  // a loaded game's fog is in the save: what spawns with it reveals nothing (the reveals see through
+  // the ground as it is now, dug out since), until the first update
+  private restoring: boolean;
   declare private physics: BallPhysics;
 
   constructor(internal: InternalPSProps) {
     super(internal);
     this.world = this.scene.sharedData.require(WORLD);
+    this.restoring = this.scene.sharedData.has(LOADED_SAVE);
   }
 
   awake(): void {
@@ -39,12 +43,16 @@ export default class Discovery extends PragmaSystem {
   }
 
   update(): void {
+    // the loaded balls flew over their tiles already: only noted, revealed from the next one on
+    const restoring = this.restoring;
+    this.restoring = false;
     for (const ball of this.physics.all) {
       const position = ball.actor.transform.getPosition();
       const tile = this.world.worldToTile(position);
       const index = this.world.tileIndex(tile.x, tile.y);
       if (this.lastTile.get(ball) === index) continue;
       this.lastTile.set(ball, index);
+      if (restoring) continue;
       const revealer = ball.actor.getComponent(Revealer);
       if (!revealer) continue;
       this.revealAround(position, revealer.radius);
@@ -97,6 +105,7 @@ export default class Discovery extends PragmaSystem {
   }
 
   public revealTiles(tiles: Position2D[]) {
+    if (this.restoring) return;
     const rows = this.world.discoverTiles(tiles);
     this.dirty.from = Math.min(this.dirty.from, rows.from);
     this.dirty.to = Math.max(this.dirty.to, rows.to);
@@ -124,6 +133,7 @@ export default class Discovery extends PragmaSystem {
     throughRock: boolean,
     fade = radius * DISCOVERY.edge,
   ) {
+    if (this.restoring) return;
     const world = this.world;
     const point = world.meta.tileInPixels / WORLD_FOG.perTile;
     const size = world.fogSize;

@@ -4,6 +4,7 @@ import { debug } from "@debug";
 import { formatAmount, RESOURCES, ResourcesID, type FlowID, type ResourceCost } from "../../content/resources";
 import { CAMP_STORE } from "../../sceneData";
 import GameEvents from "../../systems/core/gameEvents";
+import type { SaveIn, SaveOut } from "../../save/saveFile";
 
 // start: what the camp's store begins with, none of the rest;
 // precision: amounts and costs are kept to a tenth, so float noise (23.9999 L) never blocks a payment
@@ -87,6 +88,24 @@ export class Stock {
     const load = this.contents;
     for (const [id, amount] of entriesOf(load)) this.change(id, -amount, reason);
     other.addAll(load, reason);
+  }
+
+  // every amount, below zero too (the beer after the wages)
+  public save(out: SaveOut) {
+    out.map(this.amounts, (id, amount) => {
+      out.enumId("resources", id);
+      out.f64(amount);
+    });
+  }
+
+  // silent: it comes before anyone listens
+  public load(saved: SaveIn) {
+    this.amounts.clear();
+    saved.readEach(() => {
+      const id = saved.tryEnumId("resources");
+      const amount = saved.f64();
+      if (id !== undefined) this.amounts.set(id, amount);
+    });
   }
 
   public get text() {

@@ -1,5 +1,6 @@
 import PragmaSystem from "@pragma/system";
 import type PragmaActor from "@pragma/actor";
+import Time from "@engine/time";
 import AxiomMath from "@axiom/math";
 import Grid from "@axiom/grid";
 import { assert } from "@axiom/utils";
@@ -13,6 +14,10 @@ import GameEvents from "../core/gameEvents";
 import Terrain from "../world/terrain";
 import Rails, { type RailStart } from "./rails";
 import type { ShaftJoint } from "../../world/railShape";
+import Cargo from "../../actors/cargo";
+import Storage from "../../components/common/storage";
+import type { SpecialBeerID } from "../../content/beers";
+import { savedSection, uuidOf, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export const TRAVEL = { walk: 3, lane: 6, rail: 4, tunnel: 4, belly: 0.1, deck: 0.1, leaveGap: 0.5 };
 
@@ -52,6 +57,9 @@ interface BuildingDoor {
   body?: Box;
 }
 
+const RIDE_GOALS = ["station", "building", "nearestStation"] as const;
+const TRIP_KINDS = ["toStation", "home", "haul", "haulRedirect"] as const;
+
 export type RideGoal =
   | { to: "station"; station: Station }
   | { to: "building"; id: BuildingsID; leaving?: Station }
@@ -59,10 +67,28 @@ export type RideGoal =
 
 export type RideFrom = Station | BuildingsID | "here";
 
+// what the ride is for, as data: a loaded game makes its order again from it
+export type Trip =
+  | { kind: "toStation"; hours: number; beer: SpecialBeerID | undefined }
+  | { kind: "home" }
+  | { kind: "haul" }
+  | { kind: "haulRedirect" };
+
 export interface RideOrder {
   goal: RideGoal;
+  trip: Trip;
   onArrive: (station: Station | undefined) => void;
   onCutOff: () => void;
+}
+
+// the rides' owners, for a loaded game: they find the actors and stations and make the orders again;
+// from: the station a waiting ride leaves from
+export interface RideOwners {
+  dwarf(uuid: string): PragmaActor;
+  station(uuid: string): Station;
+  tryStation(uuid: string): Station | undefined;
+  cargo(saved: SaveIn): PragmaActor;
+  order(actor: PragmaActor, trip: Trip, goal: RideGoal, from: Station | undefined): RideOrder;
 }
 
 interface Departure {
@@ -87,6 +113,9 @@ export default class Transport extends PragmaSystem {
   // update
   private networkChanged = false;
   private stops: () => NetworkStop[] = () => [];
+  private loaded: SaveIn | undefined;
+  // a loaded game's rides still waiting to leave: they take their route once the stations stand
+  private readonly loadedDepartures: { actor: PragmaActor; from: RideFrom; order: RideOrder }[] = [];
   declare private terrain: Terrain;
   declare private rails: Rails;
 
@@ -101,9 +130,69 @@ export default class Transport extends PragmaSystem {
     this.connect(events.rails.changed, onNetworkChanged);
     this.connect(events.terrain.changed, onNetworkChanged);
     this.connect(events.buildings.changed, () => this.connectedCache.clear());
+    this.loaded = savedSection(this.scene, "rides");
+  }
+
+  // riding: the route as it goes; waiting to leave: only where from, the route is taken again
+  public save(out: SaveOut) {
+    const liveStations = new Set(this.stops().map((stop) => stop.station));
+    const isLiveStation = (station: Station) => liveStations.has(station);
+    out.list(this.riding, (actor) => {
+      const travel = travelOf(actor);
+      assert(travel.order !== undefined, `${actor.ID.description} rides with no order`);
+      writeActor(out, actor);
+      writeOrder(out, travel.order, isLiveStation);
+      travel.save(out);
+    });
+    const waiting: { from: Station | BuildingsID; actor: PragmaActor; order: RideOrder }[] = [];
+    for (const [from, queue] of this.departures) {
+      if (typeof from !== "number" && !liveStations.has(from)) continue;
+      for (const departure of queue) waiting.push({ from: from, actor: departure.actor, order: departure.order });
+    }
+    for (const departure of this.loadedDepartures) {
+      if (departure.from === "here") continue;
+      if (typeof departure.from !== "number" && !liveStations.has(departure.from)) continue;
+      waiting.push({ from: departure.from, actor: departure.actor, order: departure.order });
+    }
+    out.list(waiting, (entry) => {
+      out.bool(typeof entry.from === "number");
+      if (typeof entry.from === "number") out.enumId("buildings", entry.from);
+      else out.string(uuidOf(entry.from));
+      writeActor(out, entry.actor);
+      writeOrder(out, entry.order, isLiveStation);
+    });
+  }
+
+  // the stations call it once they are made again
+  public loadRides(owners: RideOwners) {
+    const saved = this.loaded;
+    this.loaded = undefined;
+    if (saved === undefined) return;
+    saved.readEach(() => {
+      const actor = readActor(saved, owners);
+      const order = readOrder(saved, owners, actor, undefined);
+      const travel = travelOf(actor);
+      travel.order = order;
+      this.riding.add(actor);
+      travel.resume(
+        saved,
+        () => this.arrive(actor),
+        (point) => this.atPoint(actor, point),
+      );
+      this.scene.spawnActor(actor);
+    });
+    saved.readEach(() => {
+      const from: Station | BuildingsID = saved.bool() ? saved.enumId("buildings") : owners.station(saved.string());
+      const actor = readActor(saved, owners);
+      const order = readOrder(saved, owners, actor, typeof from === "number" ? undefined : from);
+      this.loadedDepartures.push({ actor: actor, from: from, order: order });
+    });
   }
 
   update(): void {
+    if (!Time.getPaused() && this.loadedDepartures.length > 0) {
+      for (const departure of this.loadedDepartures.splice(0)) this.send(departure.actor, departure.from, departure.order);
+    }
     if (!this.networkChanged) return;
     this.networkChanged = false;
     this.checkAhead();
@@ -221,7 +310,29 @@ export default class Transport extends PragmaSystem {
       queue.splice(index, 1);
       return true;
     }
+    const loadedIndex = this.loadedDepartures.findIndex((departure) => departure.actor === actor);
+    if (loadedIndex !== -1) {
+      this.loadedDepartures.splice(loadedIndex, 1);
+      return true;
+    }
     return false;
+  }
+
+  // anyone still queued at a demolished station steps onto their route immediately instead of holding a dead stop
+  public releaseStop(station: Station) {
+    const queue = this.departures.get(station);
+    if (queue) {
+      this.departures.delete(station);
+      for (const departure of queue.splice(0)) {
+        this.scene.spawnActor(departure.actor);
+        this.ride(departure.actor, departure.route, departure.order);
+      }
+    }
+    for (let index = this.loadedDepartures.length - 1; index >= 0; index--) {
+      if (this.loadedDepartures[index].from !== station) continue;
+      const departure = this.loadedDepartures.splice(index, 1)[0];
+      departure.order.onCutOff();
+    }
   }
 
   private ride(actor: PragmaActor, route: RoutePoint[], order: RideOrder) {
@@ -790,4 +901,53 @@ function travelOf(actor: PragmaActor) {
   const travel = actor.getComponent(Travel);
   assert(travel !== undefined, `${actor.ID.description} has no Travel`);
   return travel;
+}
+
+function writeActor(out: SaveOut, actor: PragmaActor) {
+  const isCargo = actor instanceof Cargo;
+  out.bool(isCargo);
+  if (!isCargo) {
+    out.string(uuidOf(actor));
+    return;
+  }
+  const storage = actor.getComponent(Storage);
+  assert(storage !== undefined, "A cargo has no Storage");
+  storage.stock.save(out);
+}
+
+function readActor(saved: SaveIn, owners: RideOwners) {
+  return saved.bool() ? owners.cargo(saved) : owners.dwarf(saved.string());
+}
+
+function writeOrder(out: SaveOut, order: RideOrder, isLiveStation: (station: Station) => boolean) {
+  const goal = order.goal;
+  out.string(goal.to);
+  if (goal.to === "station") out.string(uuidOf(goal.station));
+  if (goal.to === "building") {
+    out.enumId("buildings", goal.id);
+    const leaving = goal.leaving && isLiveStation(goal.leaving) ? goal.leaving : undefined;
+    out.maybe(leaving, (station) => out.string(uuidOf(station)));
+  }
+  const trip = order.trip;
+  out.string(trip.kind);
+  if (trip.kind !== "toStation") return;
+  out.f64(trip.hours);
+  out.maybe(trip.beer, (beer) => out.enumId("beers", beer));
+}
+
+function readOrder(saved: SaveIn, owners: RideOwners, actor: PragmaActor, from: Station | undefined) {
+  const to = saved.oneOf(RIDE_GOALS);
+  let goal: RideGoal = { to: "nearestStation" };
+  if (to === "station") goal = { to: "station", station: owners.station(saved.string()) };
+  if (to === "building") {
+    const id = saved.enumId("buildings");
+    goal = { to: "building", id: id, leaving: saved.maybe(() => owners.tryStation(saved.string())) };
+  }
+  const kind = saved.oneOf(TRIP_KINDS);
+  let trip: Trip = { kind: kind } as Trip;
+  if (kind === "toStation") {
+    const hours = saved.f64();
+    trip = { kind: kind, hours: hours, beer: saved.maybe(() => saved.tryEnumId("beers") as SpecialBeerID | undefined) };
+  }
+  return owners.order(actor, trip, goal, from);
 }

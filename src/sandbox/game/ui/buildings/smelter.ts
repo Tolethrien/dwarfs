@@ -1,6 +1,8 @@
 import Navi from "@navi/navi";
 import type UINode from "@navi/node";
 import { formatAmount, RESOURCES, ResourcesID, type ResourceCost } from "../../content/resources";
+import { t } from "../../content/locales";
+import { BUILDINGS, BuildingsID } from "../../content/structures";
 import { RECIPES, recipeCost, type RecipeID } from "../../content/smelter";
 import { describeResourceDrop, formatResourceRange } from "../../drops/resources";
 import type { SmelterOrder } from "../../components/buildings/smelter";
@@ -42,7 +44,7 @@ export default class SmelterUI {
     kind: "docked",
     width: SMELTER_UI.width,
     height: SMELTER_UI.height,
-    title: "Smelter",
+    title: () => BUILDINGS[BuildingsID.smelter].name,
     closeOnMove: closeOnCameraMove(),
   });
   private readonly picked = new Map<RecipeID, number>();
@@ -59,7 +61,7 @@ export default class SmelterUI {
   public open() {
     if (this.window.isOpen) return;
     const content = this.window.open();
-    this.unconnected = text(content, "Not connected to the network — connect this building to the shaft with rails", {
+    this.unconnected = text(content, t("buildings", "shared.notConnected"), {
       color: UI_THEME.colors.lacking,
     });
     this.buildRecipes(content);
@@ -83,11 +85,11 @@ export default class SmelterUI {
 
   private buildRecipes(parent: UINode) {
     const columns = SMELTER_UI.recipes;
-    header(parent, "Recipes");
+    header(parent, t("buildings", "smelter.recipes"));
     const list = table(parent, [
       { title: "", width: columns.look },
-      { title: "Makes", width: columns.amount, align: "center" },
-      { title: "Costs", width: columns.cost },
+      { title: t("buildings", "smelter.makes"), width: columns.amount, align: "center" },
+      { title: t("buildings", "smelter.costs"), width: columns.cost },
       { title: "", width: columns.smelt, align: "end" },
     ]);
     for (const id of this.actions.recipes) {
@@ -116,7 +118,7 @@ export default class SmelterUI {
         },
         {
           build: (cell) => {
-            const node = button(cell, "Smelt", () => this.actions.order(id, this.batchesOf(id)), { sprite: "red" });
+            const node = button(cell, t("buildings", "smelter.smelt"), () => this.actions.order(id, this.batchesOf(id)), { sprite: "red" });
             this.smeltButtons.push(node);
           },
         },
@@ -134,24 +136,24 @@ export default class SmelterUI {
 
   private buildQueue(parent: UINode) {
     const columns = SMELTER_UI.queue;
-    header(parent, "Queue");
+    header(parent, t("buildings", "smelter.queue"));
     text(parent, this.actions.status);
     this.queue = table(
       parent,
       [
         { title: "", width: columns.look },
-        { title: "Makes", width: columns.name },
-        { title: "Made", width: columns.amount, align: "end" },
-        { title: "Batch", width: columns.progress, align: "center" },
+        { title: t("buildings", "smelter.makes"), width: columns.name },
+        { title: t("buildings", "smelter.made"), width: columns.amount, align: "end" },
+        { title: t("buildings", "smelter.batch"), width: columns.progress, align: "center" },
         { title: "", width: columns.remove, align: "end" },
       ],
       { height: SMELTER_UI.queueHeight },
     );
-    this.empty = text(parent, "Nothing to smelt", { color: UI_THEME.colors.muted });
+    this.empty = text(parent, t("buildings", "smelter.nothingToSmelt"), { color: UI_THEME.colors.muted });
   }
 
   private buildFuel(parent: UINode) {
-    header(parent, "Fuel");
+    header(parent, t("buildings", "smelter.fuel"));
     bar(parent, {
       value: this.actions.fuel,
       label: () => `${Math.round(this.actions.fuel() * 100)}%`,
@@ -189,7 +191,7 @@ export default class SmelterUI {
           ? `${formatResourceRange(main.id, main.amount, order.done)} / ${formatResourceRange(main.id, main.amount, order.batches)}`
           : `${order.done} / ${order.batches}`,
       { build: (cell) => bar(cell, { value: () => order.progress }) },
-      { build: (cell) => button(cell, "Remove", () => this.actions.cancel(order)) },
+      { build: (cell) => button(cell, t("common", "buttons.remove"), () => this.actions.cancel(order)) },
     ]);
   }
 

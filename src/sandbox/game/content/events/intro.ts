@@ -15,10 +15,11 @@ import { BACKGROUNDS, BackgroundsID } from "../backgrounds";
 import { BlocksID } from "../blocks";
 import { BUILD_ELEMENTS, BuildCategoryID, BuildElementID } from "../build";
 import { FlowID } from "../resources";
-import { DWARF_LOOK } from "../dwarfs";
+import { DWARF_LOOK, getRandomDwarfName } from "../dwarfs";
 import { BUILDINGS, BuildingsID, STRUCTURES } from "../structures";
 import { SURFACE } from "../surface";
 import { MAIN_TRAITS, MainTraitsID } from "../traits";
+import { t, tList } from "../locales";
 import { buildingPlaceAt, buildingSprite, type BuildingPlace } from "../../world/buildingShape";
 import { shaftColumns, shaftHole, stationCrater } from "../../world/shaftShape";
 import { showHud } from "../../ui/hud";
@@ -130,137 +131,48 @@ const INTRO = {
       tomorrowCamp: 2.8,
     },
   },
-  lines: {
-    dark: "I think this is the place...",
-    spot: "Yes! This has to be the spot they told us about.",
-    call: "Boys! Over here, we're setting up camp!",
-    letsGo: "Let's go!",
-    here: "Right here!",
-    council: [
-      { side: -1, text: "This obsidian floor — nothing can break through it!", long: false },
-      { side: 1, text: "The Party gave us a special bomb for this!", long: false },
-      { side: -1, text: "No bomb can crack obsidian!", long: false },
-      { side: 1, text: "This one's weathered by time. It's literally what it was built for!", long: true },
-      { side: -1, text: "I'll believe it when I see it...", long: false },
-    ],
-    fuse: "tssssss...",
-    worked: "It worked!",
-    mainToy: "Now for our main toy.",
-    workedAgain: "It worked! Again!",
-    fetchPeasants: "Great! Go fetch those peasants the Party sent — they'll help us build the shaft!",
-    hourLater: "An hour later...",
-    toWork: "About time! Get to work!",
-    peasants: ["Work, work!", "Yes, sir!", "On it!", "Let's dig!"],
-    greatWork: "Great work, everyone!",
-    restInHall: "Get some rest in the council hall — we laid out sleeping bags for you.",
-    restReply: "Don't have to tell us twice!",
-    tomorrowCamp: "Tomorrow we set up camp!",
-    nextMorning: "Next morning...",
-    openBuild: "Open build mode [Tab]",
-    pickShafts: "Open Shafts",
-    pickLauncher: "Pick the shaft launcher",
-    placeLauncher: "Place the launcher on the shaft wall",
-    closeBuild: "Close build mode [Tab]",
-    clickLauncher: "Click the shaft launcher",
-    orderDwarf: "Order a dwarf to the launcher",
-    rideDwarf: "Wait for your dwarf to arrive",
-    pressShoot: "Press Shoot",
-    aimShoot: "Drag back and let go to shoot",
-    speedUp: "You can speed up the game — click x2!",
-    digTavern: "Clear the marked cave for your tavern",
-    waitLeaveCave: "Wait for your dwarfs to leave the cave",
-    clickRemove: "Click Remove",
-    removeLauncher: "Click the shaft launcher to remove it",
-    pickBuildings: "Open Buildings",
-    pickTavern: "Pick the tavern",
-    placeTavern: "Place the tavern in the dug-out cave",
-    clickTavern: "Click the tavern",
-    hireInterns: "Hire the interns!",
-    closeTavern: "Close the tavern",
-    clickStation: "Click the station",
-    shift: "Set shift length to 4h",
-    orderIntern: "Order your intern to the station",
-  },
-  popups: {
-    shaft: {
-      title: "Your Main Shaft",
-      lines: [
-        "This is your main shaft — the central artery of your mine.",
-        "Over time, it will let you descend deeper and deeper with your mining expeditions.",
-      ],
-    } as StoryPopup,
-    shaftLauncher: {
-      title: "Shaft Launcher",
-      lines: [
-        "A dwarf launcher mounted on the shaft wall for digging sideways.",
-        "It can launch 2 dwarfs at once for 4-hour shifts.",
-        "Placing it sets off a small blast to clear room for the launch!",
-        "Tip: avoid placing it right next to ore veins — they take much longer to dig through.",
-      ],
-    } as StoryPopup,
-    tavernNeed: {
-      title: "Time for a Tavern",
-      lines: [
-        "Your dwarfs need a tavern — a place to rest between shifts and head out to work from.",
-        "Let's dig out a cave for it on the shaft wall. Use your new launcher to clear everything inside the marked outline!",
-      ],
-    } as StoryPopup,
-    tavernDug: {
-      title: "Great job!",
-      lines: [
-        "That's plenty of room for a tavern.",
-        "Before we build it, we just need to remove the temporary launcher...",
-      ],
-    } as StoryPopup,
-    tavernReady: {
-      title: "The Tavern is Ready!",
-      lines: [
-        "Great — now our dwarfs have a proper place of their own!",
-        "The Party workers sent to help us get started have finished their assignment and are heading back. It's time to stand on our own feet!",
-      ],
-    } as StoryPopup,
-    applications: {
-      title: "Applications",
-      lines: [
-        "This is your Applications window.",
-        "Every day at 12:00 new dwarfs will leave their applications here.",
-      ],
-    } as StoryPopup,
-    stationIntro: {
-      title: "Mining Station",
-      lines: [
-        "Unlike a temporary wall launcher, a full station holds up to 3 dwarfs at once.",
-        "You can set custom shift lengths (2–8 hours) — sending dwarfs is free, they live on a daily wage paid every morning at 8:00 — and you can fire deep into the mine in any direction!",
-      ],
-    } as StoryPopup,
-  },
-  directive: {
-    title: "CONFIDENTIAL — PARTY DIRECTIVE № 04",
-    salutation: "Comrade Director,",
-    lines: [
-      "Your outpost is now operational. On paper, this is a routine mining expedition supplying stone and ore for the reconstruction of the Republic and the struggle against the capitalist traitors. That is all your workers ever need to know.",
-      "Your true mandate is known to you alone. Documents recovered from the old noble vaults point directly beneath this mountain. Somewhere in the deep rock lie the Relics of the First Thinker — artifacts whose power can unite our fractured nation once and for all. Dig down, tear this mountain apart if you must, and do whatever it takes to bring them back to the Party — no matter the cost.",
-      `To keep your crews fed and swinging their picks while the camp gets on its feet, the Central Committee authorizes a daily ration of ${HEADQUARTERS.subsidy.beer} beer at ${String(HEADQUARTERS.subsidy.hour).padStart(2, "0")}:00 throughout Phase 1. Should you need more, you may arrange daily stone shipments for extra beer directly from your Headquarters.`,
-      "Remember: the Party is counting on you — and for a mission this sensitive, you answer with your own head.",
-    ],
-    divider: "Signature",
-    prompt: "Sign below to assume full command of the expedition:",
-    placeholder: "Director's name...",
-    confirm: "Sign & Begin",
-    defaultName: "Borin",
-  } as StoryDirective,
+  council: [
+    { side: -1, long: false },
+    { side: 1, long: false },
+    { side: -1, long: true },
+    { side: 1, long: true },
+    { side: -1, long: false },
+  ],
   niche: { margin: 4.5, jag: 0.72, frequency: 0.14, detail: 0.32 },
   shiftHours: 4,
   outro: { zoomOutSeconds: 2.0, hudFadeMs: 2000 },
-  buttons: {
-    setUpHeadquarters: "Set up headquarters",
-    buildShaft: "Build the shaft",
-    toStation: "Go to the station",
-  },
   companions: 3,
   peasants: 6,
   crackedRows: 2,
 };
+
+type IntroPopupID = "shaft" | "shaftLauncher" | "tavernNeed" | "tavernDug" | "tavernReady" | "applications" | "stationIntro";
+
+function introPopup(id: IntroPopupID): StoryPopup {
+  return {
+    title: t("intro", `popups.${id}.title`),
+    lines: tList("intro", `popups.${id}.lines`),
+  };
+}
+
+function introDirective(defaultName: string): StoryDirective {
+  const hour = `${String(HEADQUARTERS.subsidy.hour).padStart(2, "0")}:00`;
+  return {
+    title: t("intro", "directive.title"),
+    salutation: t("intro", "directive.salutation"),
+    lines: tList("intro", "directive.lines"),
+    signature: t("intro", "directive.signature"),
+    hint: {
+      title: t("intro", "directive.hintTitle"),
+      text: t("intro", "directive.hint", { beer: HEADQUARTERS.subsidy.beer, hour: hour }),
+    },
+    divider: t("intro", "directive.divider"),
+    prompt: t("intro", "directive.prompt"),
+    placeholder: defaultName,
+    confirm: t("intro", "directive.confirm"),
+    defaultName: defaultName,
+  };
+}
 
 export function* playIntro(co: Coroutine, story: StoryEvents) {
   yield* new Intro(story).play(co);
@@ -323,7 +235,7 @@ class Intro {
 
     // Scene 1: dark screen, leader arrives at shaft spot
     yield co.waitSeconds(INTRO.pause.blackHold);
-    yield* stage.titleCard(co, INTRO.lines.dark, INTRO.pause.titleHold);
+    yield* stage.titleCard(co, t("intro", "lines.dark"), INTRO.pause.titleHold);
 
     const leader = stage.spawnDwarf({ x: center.x - INTRO.walk.startOffset, y: this.dwarfY });
     if (!co.isSkipping) {
@@ -336,9 +248,9 @@ class Intro {
     }
 
     if (!co.isSkipping) yield vcam.zoomTo(INTRO.camera.zoom.close, { duration: INTRO.camera.panSeconds, easing: "easeInOutSine" });
-    yield* stage.say(co, leader, INTRO.lines.spot, INTRO.pause.hold.spot);
+    yield* stage.say(co, leader, t("intro", "lines.spot"), INTRO.pause.hold.spot);
     yield co.waitSeconds(INTRO.pause.beforeLine);
-    yield* stage.say(co, leader, INTRO.lines.call, INTRO.pause.hold.call);
+    yield* stage.say(co, leader, t("intro", "lines.call"), INTRO.pause.hold.call);
 
     // Scene 2: 3 companions join, march right to HQ, build HQ, enter gate
     const companions = this.spawnCompanions(center.x);
@@ -351,7 +263,7 @@ class Intro {
     }
 
     yield co.waitSeconds(INTRO.pause.beforeLine * 0.6);
-    yield* stage.say(co, leader, INTRO.lines.letsGo, INTRO.pause.hold.letsGo);
+    yield* stage.say(co, leader, t("intro", "lines.letsGo"), INTRO.pause.hold.letsGo);
 
     const hqDoor = this.hqDoor;
     const squad = [leader, ...companions];
@@ -360,8 +272,8 @@ class Intro {
       yield* stage.walk(co, squad, hqTargets, INTRO.walk.speed, this.walkCam(vcam));
     }
 
-    yield* stage.say(co, leader, INTRO.lines.here, INTRO.pause.hold.here);
-    yield* stage.offer(co, INTRO.buttons.setUpHeadquarters, INTRO.pause.beforeButton);
+    yield* stage.say(co, leader, t("intro", "lines.here"), INTRO.pause.hold.here);
+    yield* stage.offer(co, t("intro", "buttons.setUpHeadquarters"), INTRO.pause.beforeButton);
 
     if (!co.isSkipping) yield ui.curtain.darken(INTRO.curtain.close * 1000);
     this.buildings.show(BuildingsID.headquarters, true);
@@ -376,17 +288,18 @@ class Intro {
     // Scene 3: council inside HQ
     if (!co.isSkipping) {
       const hqBox = this.hqBox;
+      const councilLines = tList("intro", "lines.council");
       yield co.waitSeconds(INTRO.pause.afterEnterHq);
-      for (const entry of INTRO.lines.council) {
+      for (const [index, entry] of INTRO.council.entries()) {
         if (co.isSkipping) break;
         const speakerPos = { x: hqDoor.x + entry.side * 90, y: hqBox.y + hqBox.h * 0.55 };
         const hold = entry.long ? INTRO.pause.hold.councilLong : INTRO.pause.hold.council;
-        yield* stage.sayAt(co, speakerPos, entry.text, hold, 0);
+        yield* stage.sayAt(co, speakerPos, councilLines[index], hold, 0);
         yield co.waitSeconds(INTRO.pause.betweenSpeakers);
       }
     }
 
-    yield* stage.offer(co, INTRO.buttons.buildShaft, INTRO.pause.beforeButton);
+    yield* stage.offer(co, t("intro", "buttons.buildShaft"), INTRO.pause.beforeButton);
 
     // Scene 4: exit HQ, plant charges, blow up top cracked obsidian
     const returning = this.spawnAtGate(hqDoor.x, INTRO.companions + 1);
@@ -406,7 +319,7 @@ class Intro {
         vcam.moveTo({ x: center.x, y: this.cameraY }, { duration: 0.7, easing: "easeInOutSine" }),
         co.start((child) => stage.walk(child, returning, safeTargets, INTRO.walk.runSpeed, { stagger: INTRO.walk.stagger })),
       ]);
-      yield* stage.sayAt(co, { x: center.x, y: -SURFACE.ground - 20 }, INTRO.lines.fuse, INTRO.pause.fuseTop, 56);
+      yield* stage.sayAt(co, { x: center.x, y: -SURFACE.ground - 20 }, t("intro", "lines.fuse"), INTRO.pause.fuseTop, 56);
       yield co.start((child) => this.blowUpTopObsidian(child, charges, chargePositions));
       yield co.waitSeconds(INTRO.pause.afterBlast);
 
@@ -416,9 +329,9 @@ class Intro {
         vcam.zoomTo(INTRO.camera.zoom.group, { duration: INTRO.camera.panSeconds, easing: "easeInOutSine" }),
         co.start((child) => stage.walk(child, returning, edgeTargets, INTRO.walk.speed, { stagger: INTRO.walk.stagger })),
       ]);
-      yield* stage.say(co, crew[0], INTRO.lines.worked, INTRO.pause.hold.worked);
+      yield* stage.say(co, crew[0], t("intro", "lines.worked"), INTRO.pause.hold.worked);
       yield co.waitSeconds(INTRO.pause.beforeLine * 0.6);
-      yield* stage.say(co, boss, INTRO.lines.mainToy, INTRO.pause.hold.mainToy);
+      yield* stage.say(co, boss, t("intro", "lines.mainToy"), INTRO.pause.hold.mainToy);
     }
 
     // Scene 5: drill 1-tile column down, drop second bomb, carve crater
@@ -431,15 +344,15 @@ class Intro {
         vcam.moveTo({ x: center.x, y: this.cameraY }, { duration: INTRO.camera.returnSeconds, easing: "easeInOutSine" }),
         vcam.zoomTo(INTRO.camera.zoom.group, { duration: INTRO.camera.returnSeconds, easing: "easeInOutSine" }),
       ]);
-      yield* stage.say(co, crew[1], INTRO.lines.workedAgain, INTRO.pause.hold.workedAgain);
+      yield* stage.say(co, crew[1], t("intro", "lines.workedAgain"), INTRO.pause.hold.workedAgain);
       yield co.waitSeconds(INTRO.pause.beforeLine * 0.6);
-      yield* stage.say(co, boss, INTRO.lines.fetchPeasants, INTRO.pause.hold.fetchPeasants);
+      yield* stage.say(co, boss, t("intro", "lines.fetchPeasants"), INTRO.pause.hold.fetchPeasants);
 
       const scout = crew[2];
       const offLeft = Camera.getViewBounds.min.x - DWARF_LOOK.cell * 2;
       yield* stage.walk(co, [scout], [offLeft], INTRO.walk.runSpeed, { stagger: INTRO.walk.stagger });
 
-      yield* stage.titleCut(co, INTRO.lines.hourLater, INTRO.pause.hourLaterHold, INTRO.curtain.close);
+      yield* stage.titleCut(co, t("intro", "lines.hourLater"), INTRO.pause.hourLaterHold, INTRO.curtain.close);
 
       peasants = this.spawnPeasants(offLeft);
       const returningGroup = [scout, ...peasants];
@@ -449,8 +362,8 @@ class Intro {
       const arriveTargets = [center.x - 160, ...this.spreadTargets(center.x - 160, peasants.length, -1)];
       yield* stage.walk(co, returningGroup, arriveTargets, INTRO.walk.speed, { stagger: INTRO.walk.stagger });
       yield co.waitSeconds(INTRO.pause.beforeLine * 0.5);
-      yield* stage.say(co, boss, INTRO.lines.toWork, INTRO.pause.hold.toWork);
-      yield* stage.chorus(co, peasants, INTRO.lines.peasants, INTRO.pause.peasantCascade, INTRO.pause.hold.peasantReply);
+      yield* stage.say(co, boss, t("intro", "lines.toWork"), INTRO.pause.hold.toWork);
+      yield* stage.chorus(co, peasants, tList("intro", "lines.peasants"), INTRO.pause.peasantCascade, INTRO.pause.hold.peasantReply);
 
       yield ui.curtain.darken(INTRO.curtain.close * 1000);
     }
@@ -464,19 +377,19 @@ class Intro {
       vcam.zoomTo(INTRO.camera.zoom.group, { duration: 0 });
       yield ui.curtain.brighten(INTRO.curtain.open * 1000);
       yield co.waitSeconds(INTRO.pause.beforeLine);
-      yield* stage.say(co, boss, INTRO.lines.greatWork, INTRO.pause.hold.greatWork);
+      yield* stage.say(co, boss, t("intro", "lines.greatWork"), INTRO.pause.hold.greatWork);
       yield co.waitSeconds(INTRO.pause.beforeLine * 0.5);
-      yield* stage.say(co, boss, INTRO.lines.restInHall, INTRO.pause.hold.restInHall);
+      yield* stage.say(co, boss, t("intro", "lines.restInHall"), INTRO.pause.hold.restInHall);
       yield co.waitSeconds(INTRO.pause.betweenSpeakers * 0.6);
-      yield* stage.say(co, crew[0], INTRO.lines.restReply, INTRO.pause.hold.restReply);
+      yield* stage.say(co, crew[0], t("intro", "lines.restReply"), INTRO.pause.hold.restReply);
       yield co.waitSeconds(INTRO.pause.betweenSpeakers * 0.6);
-      yield* stage.say(co, boss, INTRO.lines.tomorrowCamp, INTRO.pause.hold.tomorrowCamp);
+      yield* stage.say(co, boss, t("intro", "lines.tomorrowCamp"), INTRO.pause.hold.tomorrowCamp);
 
       const everyone = [...returning, ...peasants];
       yield* stage.marchIntoGate(co, everyone, hqDoor.x, INTRO.walk.speed, vcam, this.cameraY, INTRO.walk.stagger);
       stage.clearDwarfs();
 
-      yield* stage.titleCut(co, INTRO.lines.nextMorning, INTRO.pause.nextMorningHold, INTRO.curtain.close);
+      yield* stage.titleCut(co, t("intro", "lines.nextMorning"), INTRO.pause.nextMorningHold, INTRO.curtain.close);
     } else {
       stage.clearDwarfs();
     }
@@ -487,7 +400,7 @@ class Intro {
       vcam.zoomTo(INTRO.camera.zoom.wholeShaft, { duration: 0 });
       this.placeCameraAtShaft();
       yield ui.curtain.brighten(INTRO.curtain.open * 1000);
-      yield* stage.popup(co, INTRO.popups.shaft);
+      yield* stage.popup(co, introPopup("shaft"));
       yield* this.teachShaftLauncher(co);
       yield* this.teachDigTavern(co);
       yield* this.teachBuildTavern(co);
@@ -529,7 +442,7 @@ class Intro {
     if (co.isSkipping) return;
 
     yield vcam.zoomTo(INTRO.camera.zoom.shaftBlast, { duration: 0.7, easing: "easeInOutSine" });
-    yield* this.stage.sayAt(co, { x: drillX, y: midY }, INTRO.lines.fuse, INTRO.pause.fuseCrater, 56);
+    yield* this.stage.sayAt(co, { x: drillX, y: midY }, t("intro", "lines.fuse"), INTRO.pause.fuseCrater, 56);
     this.stage.removeProp(bomb);
     this.blowUpShaft({ x: drillX, y: midY });
     yield co.waitSeconds(INTRO.pause.afterCrater);
@@ -650,7 +563,6 @@ class Intro {
   }
 
   private *teachShaftLauncher(co: Coroutine) {
-    const lines = INTRO.lines;
     this.gameMode.block([...VIEW, "select"]);
     const tavernHeight = BUILDINGS[BuildingsID.tavern].size.height;
     const half = Math.floor(tavernHeight / 2);
@@ -663,7 +575,7 @@ class Intro {
         rule: {
           check(placement) {
             if (placement.base !== undefined && (placement.base.y < minRow || placement.base.y > maxRow)) {
-              return { reason: "Place it closer to the middle of the shaft — it needs room for the tavern", tiles: [] };
+              return { reason: t("intro", "lines.launcherPlacement"), tiles: [] };
             }
             return undefined;
           },
@@ -676,10 +588,10 @@ class Intro {
     const handOver = () => this.stage.handOver();
 
     this.story.ui.setChecklist({
-      title: "Shaft Launcher",
+      title: t("intro", "checklists.shaftLauncher.title"),
       items: [
-        { label: "Place a shaft launcher", done: placed },
-        { label: "Close build mode [Tab]", done: () => placed() && !building() },
+        { label: t("intro", "checklists.shaftLauncher.place"), done: placed },
+        { label: t("intro", "checklists.shaftLauncher.closeBuild"), done: () => placed() && !building() },
       ],
     });
 
@@ -688,24 +600,24 @@ class Intro {
       steps: [
         {
           when: () => !building(),
-          hint: lines.openBuild,
+          hint: t("intro", "lines.openBuild"),
           onEnter: () => this.gameMode.allowInCutscene("toggleBuild"),
         },
         {
           when: () => this.buildMode.category !== BuildCategoryID.shafts,
           onEnter: handOver,
-          guides: [{ tag: `build:category:${BuildCategoryID[BuildCategoryID.shafts]}`, message: lines.pickShafts }],
+          guides: [{ tag: `build:category:${BuildCategoryID[BuildCategoryID.shafts]}`, message: t("intro", "lines.pickShafts") }],
         },
         {
           when: () => this.buildMode.selected !== BuildElementID.shaftLauncher,
           onEnter: handOver,
-          guides: [{ tag: `build:element:${BuildElementID[BuildElementID.shaftLauncher]}`, message: lines.pickLauncher }],
+          guides: [{ tag: `build:element:${BuildElementID[BuildElementID.shaftLauncher]}`, message: t("intro", "lines.pickLauncher") }],
         },
         {
           when: () => true,
           onEnter: handOver,
-          once: (child) => this.stage.popup(child, INTRO.popups.shaftLauncher),
-          hint: lines.placeLauncher,
+          once: (child) => this.stage.popup(child, introPopup("shaftLauncher")),
+          hint: t("intro", "lines.placeLauncher"),
         },
       ],
     });
@@ -715,7 +627,7 @@ class Intro {
     if (!co.isSkipping && building()) {
       yield* guideUntil(co, this.story, {
         done: () => !building(),
-        steps: [{ when: () => true, hint: lines.closeBuild }],
+        steps: [{ when: () => true, hint: t("intro", "lines.closeBuild") }],
       });
     }
     this.story.ui.clearChecklist();
@@ -726,11 +638,10 @@ class Intro {
     const station = this.stations.shaftLaunchers[0];
     if (station === undefined) return;
     this.lockTavernOutline(station);
-    yield* this.stage.popup(co, INTRO.popups.tavernNeed);
+    yield* this.stage.popup(co, introPopup("tavernNeed"));
     if (co.isSkipping) return;
 
     const ui = this.story.ui;
-    const lines = INTRO.lines;
     const launcher = this.stations.launcherOf(station);
     const body = launcher.tiles;
     const tile = this.terrain.tile;
@@ -752,16 +663,16 @@ class Intro {
     if (co.isSkipping) return;
 
     ui.setChecklist({
-      title: "Dig the Tavern Cave",
+      title: t("intro", "checklists.digTavern.title"),
       items: [
-        { label: "Order a dwarf to the launcher", done: () => orderedDone || activeCount() > 0 },
-        { label: "Shoot a dwarf into the rock", done: () => shotDone || anyIs("working") || this.isTavernCaveDug() },
+        { label: t("intro", "checklists.digTavern.order"), done: () => orderedDone || activeCount() > 0 },
+        { label: t("intro", "checklists.digTavern.shoot"), done: () => shotDone || anyIs("working") || this.isTavernCaveDug() },
         {
-          label: "Clear the marked cave",
+          label: t("intro", "checklists.digTavern.clear"),
           done: () => this.isTavernCaveDug(),
           progress: () => this.tavernCaveProgress(),
         },
-        { label: "Wait for dwarfs to return", done: () => leftCave },
+        { label: t("intro", "checklists.digTavern.return"), done: () => leftCave },
       ],
     });
 
@@ -771,12 +682,12 @@ class Intro {
       steps: [
         {
           when: () => !this.stations.isMenuOpen,
-          hint: lines.clickLauncher,
+          hint: t("intro", "lines.clickLauncher"),
           worldSpotlight: launcherBox,
         },
         {
           when: () => true,
-          guides: [{ tag: "station:order", message: lines.orderDwarf }],
+          guides: [{ tag: "station:order", message: t("intro", "lines.orderDwarf") }],
           worldSpotlight: launcherBox,
         },
       ],
@@ -793,33 +704,33 @@ class Intro {
     yield* guideUntil(co, this.story, {
       done: () => anyIs("working") || this.isTavernCaveDug(),
       steps: [
-        { when: () => this.gameMode.is("shoot"), hint: lines.aimShoot },
+        { when: () => this.gameMode.is("shoot"), hint: t("intro", "lines.aimShoot") },
         {
           when: () => this.stations.isMenuOpen,
-          guides: [{ tag: "station:shoot", message: lines.pressShoot }],
+          guides: [{ tag: "station:shoot", message: t("intro", "lines.pressShoot") }],
           worldSpotlight: launcherBox,
         },
-        { when: () => true, hint: lines.clickLauncher, worldSpotlight: launcherBox },
+        { when: () => true, hint: t("intro", "lines.clickLauncher"), worldSpotlight: launcherBox },
       ],
     });
     shotDone = true;
 
     // Step 4: after 6s of digging introduce the x2 speed button, then wait for the cave to be cleared
     if (!co.isSkipping && !this.isTavernCaveDug()) {
-      ui.hint(lines.digTavern);
+      ui.hint(t("intro", "lines.digTavern"));
       yield co.race([co.waitSeconds(6), co.waitUntil(() => this.isTavernCaveDug(), { skippable: true })]);
     }
     if (!co.isSkipping && !this.isTavernCaveDug()) {
       this.calendar.restrictClock([1, 2]);
       yield* guideUntil(co, this.story, {
         done: () => Time.getTimeSpeed() >= 2 || this.isTavernCaveDug(),
-        steps: [{ when: () => true, guides: [{ tag: "clock:speed2", message: lines.speedUp }] }],
+        steps: [{ when: () => true, guides: [{ tag: "clock:speed2", message: t("intro", "lines.speedUp") }] }],
       });
     }
     if (!co.isSkipping && !this.isTavernCaveDug()) {
       yield* guideUntil(co, this.story, {
         done: () => this.isTavernCaveDug(),
-        steps: [{ when: () => true, hint: lines.digTavern }],
+        steps: [{ when: () => true, hint: t("intro", "lines.digTavern") }],
       });
     }
 
@@ -830,13 +741,13 @@ class Intro {
     blockBuildings.release();
 
     if (!co.isSkipping) {
-      ui.hint(lines.waitLeaveCave);
+      ui.hint(t("intro", "lines.waitLeaveCave"));
       yield co.start((child) => this.waitDwarfsLeaveCave(child));
       leftCave = true;
     }
     ui.clearChecklist();
     this.unlockTavernOutline();
-    if (!co.isSkipping) yield* this.stage.popup(co, INTRO.popups.tavernDug);
+    if (!co.isSkipping) yield* this.stage.popup(co, introPopup("tavernDug"));
   }
 
   private *waitDwarfsLeaveCave(co: Coroutine) {
@@ -855,18 +766,17 @@ class Intro {
 
   private *teachBuildTavern(co: Coroutine) {
     if (co.isSkipping) return;
-    const lines = INTRO.lines;
     const building = () => this.gameMode.is("build");
     const launcherGone = () => this.stations.shaftLaunchers.length === 0;
     const tavernBuilt = () => this.buildings.placeOf(BuildingsID.tavern) !== undefined;
 
     this.gameMode.unblock(["toggleBuild"]);
     this.story.ui.setChecklist({
-      title: "Build the Tavern",
+      title: t("intro", "checklists.buildTavern.title"),
       items: [
-        { label: "Remove the temporary launcher", done: launcherGone },
-        { label: "Build the Tavern in the cave", done: tavernBuilt },
-        { label: "Close build mode [Tab]", done: () => tavernBuilt() && !building() },
+        { label: t("intro", "checklists.buildTavern.remove"), done: launcherGone },
+        { label: t("intro", "checklists.buildTavern.build"), done: tavernBuilt },
+        { label: t("intro", "checklists.buildTavern.closeBuild"), done: () => tavernBuilt() && !building() },
       ],
     });
 
@@ -875,9 +785,9 @@ class Intro {
     yield* guideUntil(co, this.story, {
       done: launcherGone,
       steps: [
-        { when: () => !building(), hint: lines.openBuild },
-        { when: () => !this.buildMode.removing, guides: [{ tag: "build:remove", message: lines.clickRemove }] },
-        { when: () => true, hint: lines.removeLauncher },
+        { when: () => !building(), hint: t("intro", "lines.openBuild") },
+        { when: () => !this.buildMode.removing, guides: [{ tag: "build:remove", message: t("intro", "lines.clickRemove") }] },
+        { when: () => true, hint: t("intro", "lines.removeLauncher") },
       ],
     });
     lockAll.release();
@@ -890,17 +800,17 @@ class Intro {
     yield* guideUntil(co, this.story, {
       done: tavernBuilt,
       steps: [
-        { when: () => !building(), hint: lines.openBuild },
-        { when: () => this.buildMode.removing, guides: [{ tag: "build:remove", message: lines.clickRemove }] },
+        { when: () => !building(), hint: t("intro", "lines.openBuild") },
+        { when: () => this.buildMode.removing, guides: [{ tag: "build:remove", message: t("intro", "lines.clickRemove") }] },
         {
           when: () => this.buildMode.category !== BuildCategoryID.buildings,
-          guides: [{ tag: `build:category:${BuildCategoryID[BuildCategoryID.buildings]}`, message: lines.pickBuildings }],
+          guides: [{ tag: `build:category:${BuildCategoryID[BuildCategoryID.buildings]}`, message: t("intro", "lines.pickBuildings") }],
         },
         {
           when: () => this.buildMode.selected !== BuildElementID.tavern,
-          guides: [{ tag: `build:element:${BuildElementID[BuildElementID.tavern]}`, message: lines.pickTavern }],
+          guides: [{ tag: `build:element:${BuildElementID[BuildElementID.tavern]}`, message: t("intro", "lines.pickTavern") }],
         },
-        { when: () => true, hint: lines.placeTavern },
+        { when: () => true, hint: t("intro", "lines.placeTavern") },
       ],
     });
     onlyTavern.release();
@@ -908,15 +818,14 @@ class Intro {
     if (!co.isSkipping && building()) {
       yield* guideUntil(co, this.story, {
         done: () => !building(),
-        steps: [{ when: () => true, hint: lines.closeBuild }],
+        steps: [{ when: () => true, hint: t("intro", "lines.closeBuild") }],
       });
     }
     this.story.ui.clearChecklist();
   }
 
   private *teachTavern(co: Coroutine) {
-    const lines = INTRO.lines;
-    yield* this.stage.popup(co, INTRO.popups.tavernReady);
+    yield* this.stage.popup(co, introPopup("tavernReady"));
     this.dismissPartyCrew();
     if (co.isSkipping) return;
 
@@ -937,20 +846,20 @@ class Intro {
     const crew = tavern.startCrew;
     const hired = () => this.roster.dwarfs.length >= crew;
     this.story.ui.setChecklist({
-      title: "Hire Your Crew",
+      title: t("intro", "checklists.hireCrew.title"),
       items: [
-        { label: "Hire the interns", done: hired },
-        { label: "Close the Tavern", done: () => hired() && !tavern.isOpen },
+        { label: t("intro", "checklists.hireCrew.hire"), done: hired },
+        { label: t("intro", "checklists.hireCrew.close"), done: () => hired() && !tavern.isOpen },
       ],
     });
     yield* guideUntil(co, this.story, {
       done: hired,
       steps: [
-        { when: () => !tavern.isOpen, hint: lines.clickTavern },
+        { when: () => !tavern.isOpen, hint: t("intro", "lines.clickTavern") },
         {
           when: () => true,
           once: (child) => this.introduceApplicants(child, tavern),
-          guides: [{ tag: "tavern:hire", message: lines.hireInterns, spotlight: true }],
+          guides: [{ tag: "tavern:hire", message: t("intro", "lines.hireInterns"), spotlight: true }],
         },
       ],
     });
@@ -962,20 +871,19 @@ class Intro {
     this.buildings.highlight(BuildingsID.tavern, false);
     yield* guideUntil(co, this.story, {
       done: () => !tavern.isOpen,
-      steps: [{ when: () => true, hint: lines.closeTavern }],
+      steps: [{ when: () => true, hint: t("intro", "lines.closeTavern") }],
     });
     this.story.ui.clearChecklist();
   }
 
   private *introduceApplicants(co: Coroutine, tavern: Tavern) {
-    yield* this.stage.popup(co, INTRO.popups.applications, tavern.uiWindow);
+    yield* this.stage.popup(co, introPopup("applications"), tavern.uiWindow);
     yield* this.stage.popup(co, this.internPopup, tavern.uiWindow);
   }
 
   private *teachBottomStation(co: Coroutine) {
     if (co.isSkipping) return;
     const ui = this.story.ui;
-    const lines = INTRO.lines;
     const station = this.stations.stations.find((item) => item.atShaft) ?? this.stations.stations[0];
     if (station === undefined) return;
     const launcher = this.stations.launcherOf(station);
@@ -984,7 +892,7 @@ class Intro {
     const stationBox = { x: body.x * tile, y: body.y * tile, w: body.w * tile, h: body.h * tile };
     const stationSpot = { x: (body.x + body.w / 2) * tile, y: (body.y + body.h / 2) * tile };
 
-    yield* this.stage.offer(co, INTRO.buttons.toStation);
+    yield* this.stage.offer(co, t("intro", "buttons.toStation"));
     yield* this.stage.glideTo(co, stationSpot, INTRO.camera.zoom.launcher, 1.2);
     if (co.isSkipping) return;
 
@@ -995,33 +903,33 @@ class Intro {
     let orderedDone = false;
 
     ui.setChecklist({
-      title: "First Mining Shift",
+      title: t("intro", "checklists.firstShift.title"),
       items: [
-        { label: "Order an intern (4h shift)", done: () => orderedDone || ordered() },
-        { label: "Launch intern into the mine", done: () => anyIs("working") },
+        { label: t("intro", "checklists.firstShift.order"), done: () => orderedDone || ordered() },
+        { label: t("intro", "checklists.firstShift.launch"), done: () => anyIs("working") },
       ],
     });
 
     yield* guideUntil(co, this.story, {
       done: ordered,
       steps: [
-        { when: () => !this.stations.isMenuOpen, hint: lines.clickStation, worldSpotlight: stationBox },
+        { when: () => !this.stations.isMenuOpen, hint: t("intro", "lines.clickStation"), worldSpotlight: stationBox },
         {
           when: () => !explained,
           once: (child) => {
             explained = true;
-            return this.stage.popup(child, INTRO.popups.stationIntro);
+            return this.stage.popup(child, introPopup("stationIntro"));
           },
           worldSpotlight: stationBox,
         },
         {
           when: () => this.stations.selectedHours < INTRO.shiftHours,
-          guides: [{ tag: "station:shiftPlus", message: lines.shift }],
+          guides: [{ tag: "station:shiftPlus", message: t("intro", "lines.shift") }],
           worldSpotlight: stationBox,
         },
         {
           when: () => true,
-          guides: [{ tag: "station:order", message: lines.orderIntern }],
+          guides: [{ tag: "station:order", message: t("intro", "lines.orderIntern") }],
           worldSpotlight: stationBox,
         },
       ],
@@ -1030,16 +938,16 @@ class Intro {
     orderedDone = true;
 
     if (launcher.queue.length === 0 && !anyIs("working")) {
-      ui.hint(lines.rideDwarf);
+      ui.hint(t("intro", "lines.rideDwarf"));
       yield co.start((child) => this.stage.waitAtSpeed(child, 3, () => launcher.queue.length > 0 || anyIs("working")));
     }
 
     yield* guideUntil(co, this.story, {
       done: () => anyIs("working"),
       steps: [
-        { when: () => this.gameMode.is("shoot"), hint: lines.aimShoot },
-        { when: () => this.stations.isMenuOpen, guides: [{ tag: "station:shoot", message: lines.pressShoot }] },
-        { when: () => true, hint: lines.clickStation },
+        { when: () => this.gameMode.is("shoot"), hint: t("intro", "lines.aimShoot") },
+        { when: () => this.stations.isMenuOpen, guides: [{ tag: "station:shoot", message: t("intro", "lines.pressShoot") }] },
+        { when: () => true, hint: t("intro", "lines.clickStation") },
       ],
     });
     ui.clearChecklist();
@@ -1058,7 +966,7 @@ class Intro {
     ]);
     this.placeCameraAtShaft();
     vcam.release(0);
-    const name = yield* this.stage.directive(co, INTRO.directive);
+    const name = yield* this.stage.directive(co, introDirective(this.playerStats.name));
     this.playerStats.name = name;
   }
 
@@ -1136,7 +1044,7 @@ class Intro {
       yield co.waitUntil(() => actor.getAlive());
     }
     this.tavern()?.hireAll();
-    if (this.playerStats.name.length === 0) this.playerStats.name = INTRO.directive.defaultName;
+    if (this.playerStats.name.length === 0) this.playerStats.name = getRandomDwarfName();
     this.placeCameraAtShaft();
   }
 
@@ -1392,11 +1300,16 @@ class Intro {
   private get internPopup(): StoryPopup {
     const intern = MAIN_TRAITS[MainTraitsID.intern];
     return {
-      title: `Applicant: ${intern.name}`,
+      title: t("intro", "popups.applicant.title", { name: intern.name }),
       lines: [
-        `Right now you have applications from ${intern.name}s.`,
+        t("intro", "popups.applicant.intro", { name: intern.name }),
         intern.description,
-        `Speed ${intern.speed} · Power ${intern.power} · Hiring ${intern.hireCost} beer · Wage ${intern.wage} beer a day`,
+        t("intro", "popups.applicant.stats", {
+          speed: intern.speed,
+          power: intern.power,
+          hireCost: intern.hireCost,
+          wage: intern.wage,
+        }),
       ],
     };
   }

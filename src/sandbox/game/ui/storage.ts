@@ -4,11 +4,13 @@ import { auto, pw } from "@navi/units";
 import {
   formatAmount,
   formatShortAmount,
+  RESOURCE_CATEGORIES,
   RESOURCE_IDS,
   ResourceCategory,
   RESOURCES,
   type ResourcesID,
 } from "../content/resources";
+import { t } from "../content/locales";
 import { UI_THEME } from "../content/ui";
 import { header } from "./elements/header";
 import { slot } from "./elements/slot";
@@ -29,12 +31,15 @@ const STORAGE_UI = {
   gap: 5,
   sectionSlots: 24,
   fullSlots: 56,
-  tabs: [
-    { id: "materials" as const, title: "Materials" },
-    { id: "consumables" as const, title: "Consumables" },
-    { id: "equipment" as const, title: "Equipment" },
-  ],
 };
+
+function storageTabs() {
+  return [
+    { id: "materials" as const, title: t("ui", "storage.tabs.materials") },
+    { id: "consumables" as const, title: t("ui", "storage.tabs.consumables") },
+    { id: "equipment" as const, title: t("ui", "storage.tabs.equipment") },
+  ];
+}
 
 export interface StorageActions {
   amountOf: (id: ResourcesID) => number;
@@ -50,7 +55,7 @@ export default class StorageUI {
     slot: "center",
     width: STORAGE_UI.width,
     height: STORAGE_UI.height,
-    title: "Storage",
+    title: () => t("ui", "storage.title"),
     tag: "window:storage",
   });
   private tab: StorageTab = "materials";
@@ -87,7 +92,7 @@ export default class StorageUI {
   private build(parent: UINode) {
     tabs(
       parent,
-      STORAGE_UI.tabs,
+      storageTabs(),
       () => this.tab,
       (picked) => {
         if (picked === this.tab) return;
@@ -97,7 +102,7 @@ export default class StorageUI {
     );
     text(
       parent,
-      () => `Pinned to bar: ${this.actions.pinnedCount()} / ${this.actions.maxPins} — click a slot to pin`,
+      () => t("ui", "storage.pinnedHint", { count: this.actions.pinnedCount(), max: this.actions.maxPins }),
       { color: UI_THEME.colors.muted },
     );
     this.body = Navi.append(
@@ -121,8 +126,8 @@ export default class StorageUI {
     if (!this.body) return;
     Navi.clear(this.body);
     if (this.tab === "materials") {
-      this.buildSection(this.body, "Materials", ResourceCategory.materials);
-      this.buildSection(this.body, "Raw", ResourceCategory.raw);
+      this.buildSection(this.body, RESOURCE_CATEGORIES[ResourceCategory.materials], ResourceCategory.materials);
+      this.buildSection(this.body, RESOURCE_CATEGORIES[ResourceCategory.raw], ResourceCategory.raw);
     } else if (this.tab === "consumables") {
       this.buildGrid(this.body, this.presentIn(ResourceCategory.consumables), STORAGE_UI.fullSlots);
     } else {
@@ -175,7 +180,7 @@ export default class StorageUI {
       selected: () => this.actions.isPinned(id),
       click: () => this.onSlotClick(id),
       tooltip: () => {
-        const hint = this.actions.isPinned(id) ? "Click to unpin" : "Click to pin to bar";
+        const hint = this.actions.isPinned(id) ? t("ui", "storage.clickToUnpin") : t("ui", "storage.clickToPin");
         return `${RESOURCES[id].name}\n${formatAmount(id, this.actions.amountOf(id))}\n${hint}`;
       },
     });
@@ -185,7 +190,7 @@ export default class StorageUI {
     const wasPinned = this.actions.isPinned(id);
     const nowPinned = this.actions.togglePin(id);
     if (!wasPinned && !nowPinned) {
-      toast(`HUD bar is full (max ${this.actions.maxPins} pinned)`, "info");
+      toast(t("ui", "storage.barFull", { max: this.actions.maxPins }), "info");
     }
   }
 

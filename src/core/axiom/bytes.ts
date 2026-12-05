@@ -65,6 +65,16 @@ export class ByteWriter {
     this.offset += 8;
   }
 
+  varUint(value: number) {
+    assert(value >= 0 && value <= 0xffffffff, `ByteWriter.varUint: ${value} out of u32 range`);
+    let rest = value >>> 0;
+    while (rest >= 0x80) {
+      this.u8((rest & 0x7f) | 0x80);
+      rest >>>= 7;
+    }
+    this.u8(rest);
+  }
+
   string(value: string) {
     const encoded = TEXT.encoder.encode(value);
     assert(
@@ -116,14 +126,32 @@ export class ByteWriter {
   }
 }
 
+export async function deflate(data: Uint8Array) {
+  return pipe(data, new CompressionStream("deflate"));
+}
+
+export async function inflate(data: Uint8Array) {
+  return pipe(data, new DecompressionStream("deflate"));
+}
+
+async function pipe(data: Uint8Array, through: CompressionStream | DecompressionStream) {
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(through);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 export class ByteReader {
   private view: DataView;
   private bytes: Uint8Array;
   public offset = 0;
 
-  constructor(buffer: ArrayBuffer) {
-    this.view = new DataView(buffer);
-    this.bytes = new Uint8Array(buffer);
+  constructor(buffer: ArrayBuffer | Uint8Array) {
+    if (buffer instanceof Uint8Array) {
+      this.view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+      this.bytes = buffer;
+    } else {
+      this.view = new DataView(buffer);
+      this.bytes = new Uint8Array(buffer);
+    }
   }
 
   get remaining() {
@@ -154,6 +182,18 @@ export class ByteReader {
     return this.view.getFloat64(this.take(8), true);
   }
 
+  varUint() {
+    let value = 0;
+    let shift = 0;
+    for (;;) {
+      const byte = this.u8();
+      value += (byte & 0x7f) * 2 ** shift;
+      if ((byte & 0x80) === 0) return value;
+      shift += 7;
+      assert(shift <= 28, "ByteReader.varUint: value overflows u32");
+    }
+  }
+
   string() {
     const length = this.u16();
     const start = this.take(length);
@@ -179,6 +219,15 @@ export class ByteReader {
 
   f32Array(count: number) {
     return this.typed(Float32Array, count);
+  }
+
+  subarray(size: number) {
+    const start = this.take(size);
+    return this.bytes.subarray(start, start + size);
+  }
+
+  readInto(target: Uint8Array) {
+    target.set(this.subarray(target.byteLength));
   }
 
   skip(size: number) {

@@ -23,6 +23,9 @@ import Workforce from "./workforce";
 import GameEvents from "../core/gameEvents";
 import PlayerStats from "../core/playerStats";
 import Calendar, { type Alarm } from "../core/calendar";
+import Ball from "../../components/dwarfs/ball";
+import Storage from "../../components/common/storage";
+import { savedSection, uuidOf, type SaveIn, type SaveOut } from "../../save/saveFile";
 
 export interface WagesPaid {
   beer: number;
@@ -39,7 +42,8 @@ export interface RosterSignals {
 // firstPayday: the game starts at the payday hour, the crew is paid from the next day on
 const ROSTER = { startMiners: 4, paydayHour: 8, firstPayday: 2 };
 
-export type DwarfState = "tavern" | "travelling" | "waiting" | "working" | "returning";
+const DWARF_STATES = ["tavern", "travelling", "waiting", "working", "returning"] as const;
+export type DwarfState = (typeof DWARF_STATES)[number];
 
 // mine: everyone out of the tavern, on the way there and back too
 export type DwarfGroup = "all" | "mine" | DwarfState[];
@@ -61,6 +65,9 @@ export default class Roster extends PragmaSystem {
   declare private store: Stock;
   private payday: Alarm | undefined;
   public createInstead: (() => Dwarf) | undefined;
+  // a loaded game's crew comes from the save; their stations are made later, by the stations
+  private loaded = false;
+  private readonly loadedStations = new Map<Dwarf, string>();
 
   awake(): void {
     this.buffs = this.scene.getSystem(Buffs);
@@ -84,10 +91,62 @@ export default class Roster extends PragmaSystem {
       if (changed === "all") this.syncTavernGear();
       this.fitMorale(changed);
     });
+    const saved = savedSection(this.scene, "roster");
+    if (saved) this.load(saved);
+  }
+
+  public save(out: SaveOut) {
+    out.bool(this.moraleOn);
+    out.list(this.dwarfs, (dwarf) => {
+      out.nested((inner) => dwarf.save(inner));
+      const whereabouts = this.whereaboutsOf(dwarf);
+      out.string(whereabouts.state);
+      out.maybe(whereabouts.station, (station) => out.string(uuidOf(station)));
+    });
+  }
+
+  private load(saved: SaveIn) {
+    this.loaded = true;
+    this.moraleOn = saved.bool();
+    if (this.moraleOn) this.card.showMorale();
+    saved.readEach(() => {
+      const dwarf = Dwarf.load(saved.nested(), this.dwarfSystems);
+      const state = saved.oneOf(DWARF_STATES);
+      this.dwarfs.push(dwarf);
+      this.whereabouts.set(dwarf, { state: state, station: undefined });
+      const stationUuid = saved.maybe(() => saved.string());
+      if (stationUuid !== undefined) this.loadedStations.set(dwarf, stationUuid);
+    });
+  }
+
+  // the stations call it once they are made again: the working ones fly on into their station's storage
+  public linkStations(find: (uuid: string) => Station | undefined) {
+    for (const [dwarf, uuid] of this.loadedStations) {
+      const station = find(uuid);
+      assert(station !== undefined, `${dwarf.name} works at a station the save doesn't have`);
+      this.whereaboutsOf(dwarf).station = station;
+      if (this.stateOf(dwarf) !== "working") continue;
+      const ball = dwarf.getComponent(Ball);
+      const storage = station.getComponent(Storage);
+      assert(ball !== undefined && storage !== undefined, `${dwarf.name} can't fly on at ${station.name}`);
+      ball.storage = storage;
+      this.scene.spawnActor(dwarf);
+    }
+    this.loadedStations.clear();
+  }
+
+  // a dwarf out of the roster (an application in the tavern)
+  public loadDwarf(saved: SaveIn) {
+    return Dwarf.load(saved, this.dwarfSystems);
+  }
+
+  private get dwarfSystems() {
+    return { buffs: this.buffs, workforce: this.workforce, events: this.events };
   }
 
   start(): void {
-    for (let index = 0; index < ROSTER.startMiners; index++) this.recruit(MainTraitsID.miner, DwarfRank.worker);
+    if (!this.loaded)
+      for (let index = 0; index < ROSTER.startMiners; index++) this.recruit(MainTraitsID.miner, DwarfRank.worker);
     const calendar = this.scene.getSystem(Calendar);
     this.payday = calendar.alarm({ hour: ROSTER.paydayHour, everyDays: 1 }, () => this.payWages(), {
       from: () => calendar.day >= ROSTER.firstPayday,
@@ -203,13 +262,11 @@ export default class Roster extends PragmaSystem {
 
   public make(mainTrait: MainTraitsID, rank: DwarfRank) {
     return new Dwarf({
+      ...this.dwarfSystems,
       mainTrait: mainTrait,
       rank: rank,
       look: getRandomDwarfLook(),
       name: getRandomDwarfName(),
-      buffs: this.buffs,
-      workforce: this.workforce,
-      events: this.events,
     });
   }
 
@@ -222,6 +279,14 @@ export default class Roster extends PragmaSystem {
     return MAIN_TRAIT_IDS.filter((main) => {
       const plan = MAIN_TRAITS[main].plan;
       return plan === undefined || this.playerStats.hasPlan(plan);
+    });
+  }
+
+  public orderable() {
+    return MAIN_TRAIT_IDS.filter((main) => {
+      const plan = MAIN_TRAITS[main].plan;
+      if (plan === undefined || this.playerStats.hasPlan(plan)) return true;
+      return this.dwarfs.some((dwarf) => this.traitsOf(dwarf).main === main);
     });
   }
 

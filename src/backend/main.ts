@@ -3,11 +3,13 @@ import { createGameWindow } from "./windows/game";
 import started from "electron-squirrel-startup";
 import { createProfilerWindow, openProfilerWindow } from "./windows/profiler";
 import { registerDebugIPC } from "./IPC/debug";
+import { registerSaveIPC } from "./IPC/save";
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) app.quit();
 app.commandLine.appendSwitch("disable-dawn-features", "timestamp_quantization");
 app.on("ready", () => {
+  registerSaveIPC();
   createGameWindow();
   if (!app.isPackaged) {
     registerDebugIPC();
