@@ -62,7 +62,13 @@ export interface BuildContext {
   pop(message: string): void;
   hasMissing(cost: ResourceCost): boolean;
   confirmBuild(title: string, cost: ResourceCost, check: () => Refusal | undefined, build: () => void): void;
-  confirmRemove(label: string, warning: string | undefined, check: () => string | undefined, remove: () => void): void;
+  confirmRemove(
+    label: string,
+    warning: string | undefined,
+    refund: () => ResourceCost,
+    check: () => string | undefined,
+    remove: () => void,
+  ): void;
   clearSelection(): void;
   // telemetry: what a build paid for, for the session recording
   readonly selectedName: string;
@@ -83,4 +89,13 @@ export function checkRules<T extends Placement>(
     if (refusal !== undefined) return refusal;
   }
   return undefined;
+}
+
+export function scaleCost(cost: ResourceCost, ratio: number): ResourceCost {
+  const result: ResourceCost = {};
+  for (const [id, amount] of Object.entries(cost)) {
+    const scaled = Math.floor((amount as number) * ratio);
+    if (scaled > 0) result[Number(id) as keyof ResourceCost] = scaled;
+  }
+  return result;
 }

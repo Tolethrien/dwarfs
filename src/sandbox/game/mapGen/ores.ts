@@ -2,8 +2,7 @@ import AxiomMath from "@axiom/math";
 import Noise from "@axiom/noise";
 import SeededRandom from "@axiom/seedRandom";
 import { BlocksID } from "../content/blocks";
-import { campMaxRow, isInCampMine } from "../world/campZone";
-import { shaftColumns } from "../world/shaftShape";
+import { isInCampMine } from "../world/campZone";
 import type World from "../world/world";
 
 interface DepthPoint {
@@ -49,14 +48,6 @@ export const ORES = {
   // single lumps grown into cave walls: chance per wall tile; an ore may show up to lookAhead tiles
   // above its own depth, the rarer it is here, the likelier
   walls: { chance: 0.004, size: { min: 3, max: 6 }, lookAhead: 150, minWeight: 0.05 },
-  // coal and iron pockets spread evenly across the whole camp grotto via Poisson disk sampling
-  starter: {
-    spacing: 21,
-    margin: { top: 12, edge: 14, shaft: 5 },
-    radius: { x: { min: 4.5, max: 9 }, y: { min: 2.5, max: 5 } },
-    jag: 0.45,
-    frequency: 0.25,
-  },
 };
 
 const HOSTS = new Set([
@@ -70,7 +61,7 @@ const HOSTS = new Set([
   BlocksID.moss,
 ]);
 
-const SALT = { coal: 1200, iron: 6, fossils: 7, walls: 8, starter: 9 };
+const SALT = { coal: 1200, iron: 6, fossils: 7, walls: 8 };
 const BAND_ROWS = 16;
 
 const SIDES = [
@@ -86,61 +77,6 @@ export function placeOres(world: World, seed: number) {
   placeVeins(world, new SeededRandom(SeededRandom.derive(seed, SALT.iron)));
   placeNests(world, new SeededRandom(SeededRandom.derive(seed, SALT.fossils)));
   placeWallNests(world, new SeededRandom(SeededRandom.derive(seed, SALT.walls)));
-  placeStarterSeams(world, noise, new SeededRandom(SeededRandom.derive(seed, SALT.starter)));
-}
-
-function placeStarterSeams(world: World, noise: Noise, random: SeededRandom) {
-  const starter = ORES.starter;
-  const margin = starter.margin;
-  const columns = shaftColumns(world);
-  const points = noise.poissonDisk(
-    {
-      min: { x: margin.edge, y: margin.top },
-      max: { x: world.mapInTiles.width - margin.edge, y: Math.min(world.mapInTiles.height - 1, campMaxRow()) },
-    },
-    starter.spacing,
-  );
-  let placed = 0;
-  for (const point of points) {
-    const gx = Math.floor(point.x);
-    const gy = Math.floor(point.y);
-    if (!isInCampMine(world, gx, gy)) continue;
-    if (gx >= columns.from - margin.shaft && gx <= columns.to + margin.shaft) continue;
-    const block = placed % 3 === 0 ? ORES.coal.block : ORES.iron.block;
-    const radiusX = random.float(starter.radius.x.min, starter.radius.x.max);
-    const radiusY = random.float(starter.radius.y.min, starter.radius.y.max);
-    const angle = random.float(0, Math.PI);
-    placeStarterSeam(world, noise, point, radiusX, radiusY, angle, block, SALT.starter + placed * 100);
-    placed++;
-  }
-}
-
-function placeStarterSeam(
-  world: World,
-  noise: Noise,
-  middle: Position2D,
-  radiusX: number,
-  radiusY: number,
-  angle: number,
-  block: BlocksID,
-  salt: number,
-) {
-  const starter = ORES.starter;
-  const sin = Math.sin(angle);
-  const cos = Math.cos(angle);
-  const reach = Math.ceil(Math.max(radiusX, radiusY) * (1 + starter.jag));
-  for (let gy = Math.floor(middle.y) - reach; gy <= Math.floor(middle.y) + reach; gy++)
-    for (let gx = Math.floor(middle.x) - reach; gx <= Math.floor(middle.x) + reach; gx++) {
-      if (!isInCampMine(world, gx, gy)) continue;
-      const dx = gx + 0.5 - middle.x;
-      const dy = gy + 0.5 - middle.y;
-      const across = (cos * dx + sin * dy) / radiusX;
-      const along = (cos * dy - sin * dx) / radiusY;
-      const edge = 1 + starter.jag * noise.simplex2D(gx * starter.frequency + salt, gy * starter.frequency);
-      if (Math.hypot(across, along) > edge) continue;
-      const type = world.getType(gx, gy);
-      if (isHost(world, gx, gy) || type === BlocksID.dirt) world.setTile(gx, gy, block, world.getLook(gx, gy));
-    }
 }
 
 function placeSeams(world: World, noise: Noise) {
@@ -248,6 +184,7 @@ function amountAt(depth: DepthPoint[], gy: number) {
 }
 
 function isHost(world: World, gx: number, gy: number) {
+  if (isInCampMine(world, gx, gy)) return false;
   return HOSTS.has(world.getType(gx, gy));
 }
 

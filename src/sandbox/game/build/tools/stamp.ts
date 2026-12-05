@@ -1,5 +1,7 @@
 import Grid from "@axiom/grid";
 import InputManager from "@engine/inputManager";
+import { drawOneWayArrows } from "../../components/structures/rectLook";
+import { SORT_ORDER } from "../../content/render";
 import { FlowID, type ResourceCost } from "../../content/resources";
 import { checkRules, type BuildContext, type BuildRule, type BuildTool, type Placement, type Refusal } from "../build";
 import { BUILD_LOOK } from "../look";
@@ -9,6 +11,8 @@ export interface StampConfig<T extends Placement> {
   cost: ResourceCost;
   confirm?: boolean;
   rotatable?: boolean;
+  snap?: boolean;
+  oneWay?: boolean;
   hint?: string;
   locate(anchor: Position2D, rotation: number, ctx: BuildContext): T;
   rules: readonly BuildRule<T>[];
@@ -21,13 +25,20 @@ export function stamp<T extends Placement>(config: StampConfig<T>): BuildTool {
   let placement: T | undefined;
   let refusal: Refusal | undefined;
 
+  // unsnapped: fractional tile, so (anchor + 0.5) * tile lands exactly on the mouse
+  const mouseAnchor = (ctx: BuildContext): Position2D => {
+    if (config.snap ?? true) return ctx.mouseTile();
+    const mouse = ctx.mouseWorld();
+    return { x: mouse.x / ctx.tile - 0.5, y: mouse.y / ctx.tile - 0.5 };
+  };
+
   const updateRotation = (ctx: BuildContext) => {
     if (!config.rotatable || ctx.asking) {
       rotateAnchor = undefined;
       return;
     }
     if (InputManager.onActionPressed("rotateBuild") && !ctx.hoveredUi) {
-      rotateAnchor = ctx.mouseTile();
+      rotateAnchor = mouseAnchor(ctx);
     }
     if (rotateAnchor === undefined) return;
     if (!InputManager.onActionHold("rotateBuild")) {
@@ -47,7 +58,7 @@ export function stamp<T extends Placement>(config: StampConfig<T>): BuildTool {
     update(ctx) {
       if (ctx.asking) return;
       updateRotation(ctx);
-      placement = config.locate(rotateAnchor ?? ctx.mouseTile(), rotation, ctx);
+      placement = config.locate(rotateAnchor ?? mouseAnchor(ctx), rotation, ctx);
       refusal = checkRules(config.rules, placement, ctx);
 
       if (!InputManager.onActionPressed("place") || ctx.hoveredUi) return;
@@ -84,7 +95,11 @@ export function stamp<T extends Placement>(config: StampConfig<T>): BuildTool {
           BUILD_LOOK.reserve.width,
         );
       if (placement.base !== undefined) ctx.drawBox(placement.base, outline, BUILD_LOOK.outline.width);
-      else if (placement.rect !== undefined) ctx.drawRect(placement.rect, outline, BUILD_LOOK.outline.width);
+      else if (placement.rect !== undefined) {
+        ctx.drawRect(placement.rect, outline, BUILD_LOOK.outline.width);
+        if (config.oneWay)
+          drawOneWayArrows(placement.rect, outline.border, SORT_ORDER.decoFront, BUILD_LOOK.outline.width * ctx.tile);
+      }
       ctx.drawTiles(refusal?.tiles ?? []);
     },
 

@@ -104,6 +104,10 @@ export default class Ball extends PragmaComponent {
     return this.basePower * (1 + overSpeed * this.effects.flight.overSpeedPower);
   }
 
+  public get yield() {
+    return this.effects.yield;
+  }
+
   public get penetrateRatio() {
     return this.effects.flight.penetrateRatio;
   }

@@ -2,6 +2,7 @@ import AABB, { type Bounds } from "@axiom/AABB";
 import Collision from "@axiom/collision";
 import Grid from "@axiom/grid";
 import SpatialGrid from "@axiom/SpatialGrid";
+import type { ResourceCost } from "../content/resources";
 
 export type BuildLayer = "main" | "deco";
 
@@ -14,6 +15,7 @@ export interface Removable {
   readonly confirm?: boolean;
   canRemove?(): string | undefined;
   warning?(): string | undefined;
+  refund?(): ResourceCost;
   remove(): void;
 }
 

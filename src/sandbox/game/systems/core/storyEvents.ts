@@ -9,7 +9,6 @@ import type Shaft from "../../actors/shaft";
 import Tavern from "../../components/buildings/tavern";
 import StoryUI, { type StoryPopup } from "../../ui/story";
 import type { UIWindow } from "../../ui/elements/window";
-import type { TavernTab } from "../../ui/buildings/tavern";
 import { showHud } from "../../ui/hud";
 import { muteToasts } from "../../ui/elements/toast";
 import Conditions from "./conditions";
@@ -172,10 +171,6 @@ export default class StoryEvents extends PragmaSystem {
 
   public startMorale() {
     this.roster.beginMorale();
-  }
-
-  public tavernShows(tab: TavernTab) {
-    return this.tavern()?.shows(tab) ?? false;
   }
 
   public get tavernWindow() {

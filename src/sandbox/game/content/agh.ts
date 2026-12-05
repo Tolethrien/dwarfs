@@ -30,6 +30,7 @@ export enum AghUpgradeID {
   miningGear,
   railway,
   metalPalisade,
+  oneWayPalisade,
 }
 
 export interface AghContext {
@@ -70,7 +71,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Miner",
         description: "Miners start showing up among the tavern's applications.",
-        cost: { [ResourcesID.beer]: 25 },
+        cost: { [ResourcesID.beer]: 15 },
         apply: (ctx) => {
           ctx.playerStats.unlock("miner");
           ctx.workforce.touch();
@@ -84,7 +85,7 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
       {
         title: "Pyro",
         description: "Pyros start showing up among the tavern's applications.",
-        cost: { [ResourcesID.beer]: 45 },
+        cost: { [ResourcesID.beer]: 25 },
         apply: (ctx) => {
           ctx.playerStats.unlock("pyro");
           ctx.workforce.touch();
@@ -117,9 +118,21 @@ export const AGH_UPGRADES: Record<AghUpgradeID, AghUpgradeData> = {
     levels: [
       {
         title: "Reinforced Palisade",
-        description: "Unlocks the metal palisade (length 6, withstands 50 hits).",
+        description: "Unlocks the metal palisade (length 6, withstands 500 hits).",
         cost: { [ResourcesID.ironBars]: 2, [ResourcesID.stone]: 20 },
         apply: (ctx) => ctx.playerStats.unlock("metalPalisade"),
+      },
+    ],
+  },
+  [AghUpgradeID.oneWayPalisade]: {
+    category: AghCategoryID.buildings,
+    requires: hasPlan("palisade", "Requires wooden palisade plans"),
+    levels: [
+      {
+        title: "One-Way Palisades",
+        description: "Unlocks a one-way version of each palisade: balls pass in the arrow direction and bounce back from the other side.",
+        cost: { [ResourcesID.ironBars]: 1, [ResourcesID.stone]: 20 },
+        apply: (ctx) => ctx.playerStats.unlock("oneWayPalisade"),
       },
     ],
   },

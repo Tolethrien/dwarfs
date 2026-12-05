@@ -8,7 +8,8 @@ export function add(stat: StatName, amount: number): Effect {
     props: props,
     describe() {
       const sign = props.amount >= 0 ? "+" : "";
-      return `${STAT_NAMES[stat]} ${sign}${props.amount}`;
+      const amount = stat === "yield" ? `${Math.round(props.amount * 100)}%` : `${props.amount}`;
+      return `${STAT_NAMES[stat]} ${sign}${amount}`;
     },
     modify(modifiers) {
       modifiers[stat].add += props.amount;

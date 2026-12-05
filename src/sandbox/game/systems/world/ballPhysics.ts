@@ -77,7 +77,7 @@ export default class BallPhysics extends PragmaSystem {
     this.events = events; // telemetry: ball signals
     this.connect(events.terrain.mined, (tile) => {
       const drop = BLOCKS[tile.type].drops;
-      if (drop) tile.hit.by.storage.stock.addAll(rollResources(drop));
+      if (drop) tile.hit.by.storage.stock.addAll(rollResources(drop, tile.hit.by.yield));
     });
   }
 

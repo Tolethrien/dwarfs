@@ -103,7 +103,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Dirt",
     lore: "Loose, damp earth packed near the upper crust. Even the greenest intern breaks through it without breaking a sweat.",
-    facts: ["HP: 3", "Yield: none"],
+    facts: ["HP: 3", "Yield: 0.2 kg Stone"],
     unlock: { kind: "mine", block: BlocksID.dirt },
   },
   {
@@ -111,7 +111,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Sandstone",
     lore: "Warm, layered rock just beneath the topsoil. Crumbles easily enough for early crews and yields usable stone.",
-    facts: ["HP: 4.5", "Yield: 0.75 kg Stone"],
+    facts: ["HP: 4.5", "Yield: 0.75 kg Stone", "1.5% chance: 0.5 kg Coal or Iron ore"],
     unlock: { kind: "mine", block: BlocksID.sandstone },
   },
   {
@@ -119,7 +119,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntryData[] = [
     subcategory: "blocks",
     title: "Stone",
     lore: "The stubborn grey backbone of the mountain. Loud under the pick, reliable in mortar, endless in supply.",
-    facts: ["HP: 6", "Yield: 0.75 kg Stone"],
+    facts: ["HP: 6", "Yield: 0.75 kg Stone", "1.5% chance: 0.5 kg Coal or Iron ore"],
     unlock: { kind: "mine", block: BlocksID.stone },
   },
   {

@@ -6,7 +6,7 @@ import { add } from "../../effects/add";
 import type Effect from "../../effects/effect";
 import Effects from "./effects";
 
-// bonus: a share of the class's base wage and damage for every level
+// bonus: for every level, a share of the class's base wage and that much more yield
 export const SENIORITY = {
   hoursPerLevel: 40,
   maxLevel: 5,
@@ -36,9 +36,8 @@ export default class Seniority extends PragmaComponent {
 
   public effectsFor(base: MainTraitData): Effect[] {
     if (this.level === 0) return [];
-    const power = Math.round(base.power * this.bonus * 100) / 100;
     const wage = Math.round(base.wage * this.bonus * 100) / 100;
-    return [add("power", power), add("wage", wage)];
+    return [add("yield", this.bonus), add("wage", wage)];
   }
 
   public work(hours: number) {

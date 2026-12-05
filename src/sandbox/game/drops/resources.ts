@@ -6,10 +6,10 @@ const RESOURCE_DROPS = { step: 0.1 };
 
 export type ResourceDrop = Drop<ResourcesID>;
 
-export function rollResources(drop: ResourceDrop): ResourceCost {
+export function rollResources(drop: ResourceDrop, multiplier = 1): ResourceCost {
   const total: ResourceCost = {};
   for (const item of drop.roll({ step: RESOURCE_DROPS.step })) {
-    total[item.id] = (total[item.id] ?? 0) + item.amount;
+    total[item.id] = (total[item.id] ?? 0) + item.amount * multiplier;
   }
   return total;
 }

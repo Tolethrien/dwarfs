@@ -17,6 +17,10 @@ import Outfit from "./outfit";
 import Ball from "./ball";
 import Seniority from "./seniority";
 
+const YIELD = {
+  min: 0.3,
+};
+
 export interface EffectsSignals {
   statsChanged: Signal<Dwarf | "all">;
 }
@@ -76,6 +80,10 @@ export default class Effects extends PragmaComponent {
 
   public get wage() {
     return this.stat("wage");
+  }
+
+  public get yield() {
+    return Math.max(YIELD.min, this.modified("yield", 1));
   }
 
   public get flight(): Readonly<FlightModifiers> {

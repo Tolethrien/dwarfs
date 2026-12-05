@@ -1,12 +1,13 @@
 import type Ball from "../components/dwarfs/ball";
 
 export type ClassStat = "speed" | "power" | "wage";
-export type StatName = ClassStat | "moraleMin" | "moraleMax" | "moraleRate";
+export type StatName = ClassStat | "yield" | "moraleMin" | "moraleMax" | "moraleRate";
 
 export const STAT_NAMES: Record<StatName, string> = {
   speed: "Speed",
   power: "Damage",
   wage: "Daily wage",
+  yield: "Yield",
   moraleMin: "Morale min",
   moraleMax: "Morale max",
   moraleRate: "Morale rate",

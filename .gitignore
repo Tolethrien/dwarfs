@@ -97,6 +97,7 @@ dist/
 progress/
 planImple.md
 *.dwb
+.screenshots/
 # debugger log dumps
 .MisaLogs/
 # session recordings stay local, only the analysis checklist is versioned
@@ -122,5 +123,4 @@ GEMINI.md
 
 # game design doc (lokalny, nie wersjonowany)
 .GDD/
-
 .gddOld/

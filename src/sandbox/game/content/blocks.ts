@@ -1,5 +1,7 @@
 import ROCK_SHEET from "@sandbox/assets/rocks/rocks-spritesheet.json";
+import { all } from "../drops/all";
 import { always } from "../drops/always";
+import { oneOf } from "../drops/oneOf";
 import type { ResourceDrop } from "../drops/resources";
 import { ResourcesID } from "./resources";
 
@@ -54,13 +56,21 @@ export interface BlockData {
 export const GLOW_STYLES = ["glow", "glint", "embers", "sheen"] as const;
 export type GlowStyle = (typeof GLOW_STYLES)[number];
 
+const rockDrops = all(
+  always(ResourcesID.stone, 0.75),
+  oneOf(0.015, [
+    { id: ResourcesID.coal, amount: 0.5, weight: 1 },
+    { id: ResourcesID.ironOre, amount: 0.5, weight: 1 },
+  ]),
+);
+
 export const BLOCKS: Record<BlocksID, BlockData> = {
   [BlocksID.void]: { solid: true, str: Infinity },
   [BlocksID.air]: { solid: false, str: 0 },
-  [BlocksID.dirt]: { solid: true, str: 3, sheet: "dirt" },
+  [BlocksID.dirt]: { solid: true, drops: always(ResourcesID.stone, 0.2), str: 3, sheet: "dirt" },
   [BlocksID.stone]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 6,
     sheet: "stone",
   },
@@ -131,31 +141,31 @@ export const BLOCKS: Record<BlocksID, BlockData> = {
   },
   [BlocksID.sandstone]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 4.5,
     sheet: "sandstone",
   },
   [BlocksID.granite]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 9,
     sheet: "granite",
   },
   [BlocksID.slate]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 5.5,
     sheet: "slate",
   },
   [BlocksID.gneiss]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 11,
     sheet: "gneiss",
   },
   [BlocksID.marble]: {
     solid: true,
-    drops: always(ResourcesID.stone, 0.75),
+    drops: rockDrops,
     str: 7.5,
     sheet: "marble",
   },

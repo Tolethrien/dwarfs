@@ -8,9 +8,9 @@ export interface JointPlacement extends Placement {
 export function jointSpacing(spacing: number): BuildRule<JointPlacement> {
   return {
     check(placement, ctx) {
-      const row = placement.joint.tile.y;
-      if (ctx.rails.joints.some((other) => Math.abs(other.tile.y - row) < spacing))
-        return { reason: `Joints are at least ${spacing} rows apart`, tiles: [] };
+      const tile = placement.joint.tile;
+      if (ctx.rails.joints.some((other) => other.tile.x === tile.x && Math.abs(other.tile.y - tile.y) < spacing))
+        return { reason: `Joints on the same wall are at least ${spacing} rows apart`, tiles: [] };
       return undefined;
     },
   };

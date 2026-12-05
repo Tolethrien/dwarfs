@@ -29,7 +29,7 @@ export const STRUCTURES = {
   },
   palisade: {
     size: { width: 4, height: 0.8 },
-    hp: 10,
+    hp: 100,
     look: {
       fill: [132, 92, 56, 255] as RGBA,
       border: [86, 56, 32, 255] as RGBA,
@@ -39,7 +39,7 @@ export const STRUCTURES = {
   },
   metalPalisade: {
     size: { width: 6, height: 0.8 },
-    hp: 50,
+    hp: 500,
     look: {
       fill: [130, 140, 152, 255] as RGBA,
       border: [74, 82, 92, 255] as RGBA,

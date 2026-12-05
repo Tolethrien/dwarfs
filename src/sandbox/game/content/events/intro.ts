@@ -249,7 +249,7 @@ const INTRO = {
     confirm: "Sign & Begin",
     defaultName: "Borin",
   } as StoryDirective,
-  niche: { margin: 2.5, jag: 0.55, bumps: 1.8 },
+  niche: { margin: 4.5, jag: 0.72, frequency: 0.14, detail: 0.32 },
   shiftHours: 4,
   outro: { zoomOutSeconds: 2.0, hudFadeMs: 2000 },
   buttons: {
@@ -1149,29 +1149,67 @@ class Intro {
   private defaultTavernPlace(): BuildingPlace {
     const world = this.terrain.world;
     const columns = shaftColumns(world);
-    const side = AxiomMath.randomBool() ? "left" : "right";
-    const wallX = side === "left" ? columns.from - 1 : columns.to + 1;
-    const anchorY = Math.floor(STRUCTURES.shaft.startDepth / 2);
-    return buildingPlaceAt(world, BuildingsID.tavern, { x: wallX, y: anchorY });
+    const height = BUILDINGS[BuildingsID.tavern].size.height;
+    const half = Math.floor(height / 2);
+    const minAnchorY = INTRO.crackedRows + 4 + half;
+    const maxAnchorY = Math.max(minAnchorY, world.shaftDepth - (height - half));
+    const idealY = Math.floor(STRUCTURES.shaft.startDepth / 2);
+    const sides: ("left" | "right")[] = AxiomMath.randomBool() ? ["left", "right"] : ["right", "left"];
+    const checkPad = Math.ceil(INTRO.niche.margin);
+
+    let bestPlace: BuildingPlace | null = null;
+    let bestOres = Infinity;
+    let bestDist = Infinity;
+
+    for (const side of sides) {
+      const wallX = side === "left" ? columns.from - 1 : columns.to + 1;
+      for (let anchorY = minAnchorY; anchorY <= maxAnchorY; anchorY += 2) {
+        const place = buildingPlaceAt(world, BuildingsID.tavern, { x: wallX, y: anchorY });
+        const ores = this.countOresInArea(place.base, checkPad, columns);
+        const dist = Math.abs(anchorY - idealY);
+        if (ores < bestOres || (ores === bestOres && dist < bestDist)) {
+          bestOres = ores;
+          bestDist = dist;
+          bestPlace = place;
+        }
+      }
+    }
+
+    if (bestPlace !== null) return bestPlace;
+    const fallbackWall = sides[0] === "left" ? columns.from - 1 : columns.to + 1;
+    return buildingPlaceAt(world, BuildingsID.tavern, { x: fallbackWall, y: idealY });
+  }
+
+  private countOresInArea(base: Box, pad: number, columns: { from: number; to: number }) {
+    const world = this.terrain.world;
+    const area: Box = { x: base.x - pad, y: base.y - pad, w: base.w + pad * 2, h: base.h + pad * 2 };
+    let count = 0;
+    for (const tile of Grid.tilesIn(area)) {
+      if (tile.x >= columns.from && tile.x <= columns.to) continue;
+      const type = world.getType(tile.x, tile.y);
+      if (type === BlocksID.coal || type === BlocksID.iron || type === BlocksID.fossils) count++;
+    }
+    return count;
   }
 
   private tavernNiche(base: Box, padExtra: number) {
     const columns = shaftColumns(this.terrain.world);
     const niche = INTRO.niche;
     const noise = new Noise(AxiomMath.randomInt(1, 1_000_000));
-    const midX = base.x + base.w / 2;
-    const midY = base.y + base.h / 2;
     const pad = Math.ceil(niche.margin) + padExtra;
     const area: Box = { x: base.x - pad, y: base.y - pad, w: base.w + pad * 2, h: base.h + pad * 2 };
     const contains = (gx: number, gy: number) => {
       if (gx >= columns.from && gx <= columns.to) return false;
       const x = gx + 0.5;
       const y = gy + 0.5;
-      const out = Math.hypot(Math.max(base.x - x, 0, x - base.x - base.w), Math.max(base.y - y, 0, y - base.y - base.h));
+      const outX = Math.max(base.x - x, 0, x - base.x - base.w);
+      const outY = Math.max(base.y - y, 0, y - base.y - base.h);
+      const out = Math.hypot(outX, outY);
       if (out <= 0) return true;
-      const angle = Math.atan2(y - midY, x - midX);
-      const bite = AxiomMath.inverseLerp(-1, 1, noise.simplex2D(Math.cos(angle) * niche.bumps, Math.sin(angle) * niche.bumps));
-      return out <= niche.margin * (1 - niche.jag * bite);
+      const broad = AxiomMath.inverseLerp(-1, 1, noise.simplex2D(gx * niche.frequency, gy * niche.frequency));
+      const fine = AxiomMath.inverseLerp(-1, 1, noise.simplex2D(gx * niche.detail + 137, gy * niche.detail + 271));
+      const reach = niche.margin * (1 - niche.jag * (broad * 0.7 + fine * 0.3));
+      return out <= reach;
     };
     return { area, columns, contains };
   }

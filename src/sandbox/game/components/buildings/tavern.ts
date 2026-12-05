@@ -10,11 +10,10 @@ import Calendar, { type Alarm } from "../../systems/core/calendar";
 import { CAMP_STORE } from "../../sceneData";
 import type { Stock } from "../common/storage";
 import Roster from "../../systems/dwarfs/roster";
-import TavernUI, { type TavernTab } from "../../ui/buildings/tavern";
+import TavernUI from "../../ui/buildings/tavern";
 import GameEvents from "../../systems/core/gameEvents";
 import { toast } from "../../ui/elements/toast";
 import Drinker from "../dwarfs/drinker";
-import Shift from "../dwarfs/shift";
 import Traits from "../dwarfs/traits";
 
 export interface TavernSignals {
@@ -57,11 +56,6 @@ export default class Tavern extends PragmaComponent {
       expiresIn: (dwarf) => this.expiresIn(dwarf),
       hire: (dwarf) => this.hire(dwarf),
       dismiss: (dwarf) => this.dismiss(dwarf),
-      crew: () => this.roster.dwarfs,
-      stateOf: (dwarf) => this.roster.stateOf(dwarf),
-      stationName: (dwarf) => this.roster.stationOf(dwarf)?.name,
-      shiftEnd: (dwarf) => this.shift(dwarf).endsAt,
-      openCard: (dwarf) => this.roster.showCard(dwarf, () => this.window.open()),
     });
     // here, not in start: whoever looks once the tavern is alive finds them; the intro holds the
     // clock, so theirs don't run out before it ends
@@ -93,10 +87,6 @@ export default class Tavern extends PragmaComponent {
 
   public get uiWindow() {
     return this.window.uiWindow;
-  }
-
-  public shows(tab: TavernTab) {
-    return this.window.shownTab === tab;
   }
 
   public get startCrew() {
@@ -184,12 +174,6 @@ export default class Tavern extends PragmaComponent {
     const traits = dwarf.getComponent(Traits);
     assert(traits !== undefined, `Dwarf ${dwarf.name} has no Traits`);
     return traits;
-  }
-
-  private shift(dwarf: Dwarf) {
-    const shift = dwarf.getComponent(Shift);
-    assert(shift !== undefined, `Dwarf ${dwarf.name} has no Shift`);
-    return shift;
   }
 
   private drinker(dwarf: Dwarf) {

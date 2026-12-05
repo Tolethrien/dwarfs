@@ -26,6 +26,7 @@ import type { Stock } from "../../components/common/storage";
 import { BUILD_SPACE, CAMP_STORE } from "../../sceneData";
 import { closeAllWindows, type UIWindow } from "../../ui/elements/window";
 import { confirm } from "../../ui/elements/confirm";
+import { row } from "../../ui/elements/row";
 import { text } from "../../ui/elements/text";
 import { cost, costEntries } from "../../ui/elements/cost";
 import { popAt } from "../../ui/elements/pop";
@@ -358,7 +359,7 @@ export default class BuildMode extends PragmaSystem {
       pop: (message) => popAt(InputManager.getMousePos(), message, UI_THEME.colors.lacking),
       hasMissing: (price) => this.saysMissing(price),
       confirmBuild: (title, price, check, build) => this.confirmBuild(title, price, check, build),
-      confirmRemove: (label, warning, check, remove) => this.confirmRemove(label, warning, check, remove),
+      confirmRemove: (label, warning, refund, check, remove) => this.confirmRemove(label, warning, refund, check, remove),
       clearSelection: () => this.pick(undefined),
       // telemetry: what a build paid for, for the session recording
       get selectedName() {
@@ -411,6 +412,7 @@ export default class BuildMode extends PragmaSystem {
   private confirmRemove(
     label: string,
     warning: string | undefined,
+    refund: () => ResourceCost,
     check: () => string | undefined,
     remove: () => void,
   ) {
@@ -423,12 +425,21 @@ export default class BuildMode extends PragmaSystem {
           popAt(InputManager.getMousePos(), problem, UI_THEME.colors.lacking);
           return;
         }
+        const back = refund();
         remove();
+        if (Object.keys(back).length > 0) this.store.addAll(back, FlowID.build);
       },
       {
         details: (content) => {
           if (warning !== undefined) text(content, warning, { color: UI_THEME.colors.lacking });
-          text(content, "Nothing comes back", { color: UI_THEME.colors.muted });
+          const back = refund();
+          if (Object.keys(back).length > 0) {
+            const line = row(content, { fit: true });
+            text(line, "Returns:", { color: UI_THEME.colors.muted });
+            cost(line, costEntries(back, []));
+          } else {
+            text(content, "Nothing comes back", { color: UI_THEME.colors.muted });
+          }
         },
       },
     );

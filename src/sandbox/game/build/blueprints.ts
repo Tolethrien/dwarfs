@@ -58,8 +58,12 @@ export interface StructureBlueprintConfig {
   readonly size: Size2D;
   readonly layer?: BuildLayer;
   readonly rotatable?: boolean;
+  readonly snap?: boolean;
   readonly solid?: boolean;
+  readonly oneWay?: boolean;
+  readonly allowRails?: boolean;
   readonly hp?: number;
+  readonly returnCost?: ResourceCost;
   readonly look?: RectLookStyle;
   readonly rules?: readonly BuildRule<StructurePlacement>[];
 }
@@ -115,7 +119,7 @@ export function buildingTool(id: BuildingsID, title: string, cost: ResourceCost)
   });
 }
 
-export function shaftLauncherTool(title: string, cost: ResourceCost): BuildTool {
+export function shaftLauncherTool(title: string, cost: ResourceCost, returnCost?: ResourceCost): BuildTool {
   const spacing = STRUCTURES.shaftLauncher.spacing;
   return stamp<ShaftLauncherPlacement>({
     title: title,
@@ -148,12 +152,12 @@ export function shaftLauncherTool(title: string, cost: ResourceCost): BuildTool 
       clearSpace({ reason: "Something else stands here" }),
     ],
     build(placement, ctx) {
-      ctx.stations.buildShaftLauncher(placement.body, placement.side);
+      ctx.stations.buildShaftLauncher(placement.body, placement.side, returnCost);
     },
   });
 }
 
-export function crackLauncherTool(title: string, cost: ResourceCost): BuildTool {
+export function crackLauncherTool(title: string, cost: ResourceCost, returnCost?: ResourceCost): BuildTool {
   return stamp<StationPlacement>({
     title: title,
     cost: cost,
@@ -181,12 +185,12 @@ export function crackLauncherTool(title: string, cost: ResourceCost): BuildTool 
       dugOut(),
     ],
     build(placement, ctx) {
-      ctx.stations.buildCrackLauncher(placement.body);
+      ctx.stations.buildCrackLauncher(placement.body, returnCost);
     },
   });
 }
 
-export function stationTool(title: string, cost: ResourceCost): BuildTool {
+export function stationTool(title: string, cost: ResourceCost, returnCost?: ResourceCost): BuildTool {
   return stamp<StationPlacement>({
     title: title,
     cost: cost,
@@ -208,7 +212,7 @@ export function stationTool(title: string, cost: ResourceCost): BuildTool {
       dugOut(),
     ],
     build(placement, ctx) {
-      ctx.stations.build(placement.body);
+      ctx.stations.build(placement.body, returnCost);
     },
   });
 }
@@ -290,17 +294,20 @@ export function railTool(cost: ResourceCost): BuildTool {
 
 export function structureTool(config: StructureBlueprintConfig): BuildTool {
   const layer = config.layer ?? "main";
+  const allowRails = config.allowRails ?? false;
   const rules: BuildRule<StructurePlacement>[] = [
     insideMap(),
     discovered(),
-    clearSpace({ layer: layer }),
-    dugOut(),
+    clearSpace({ layer: layer, allowRails: allowRails }),
+    dugOut(undefined, allowRails),
     ...(config.rules ?? []),
   ];
   return stamp<StructurePlacement>({
     title: config.name,
     cost: config.cost,
     rotatable: config.rotatable,
+    snap: config.snap,
+    oneWay: config.oneWay,
     locate(anchor, rotation, ctx) {
       const tile = ctx.tile;
       const rect: Rect = {
@@ -324,7 +331,9 @@ export function structureTool(config: StructureBlueprintConfig): BuildTool {
         rect: placement.rect,
         layer: layer,
         solid: config.solid,
+        oneWay: config.oneWay,
         hp: config.hp,
+        returnCost: config.returnCost,
         look: config.look,
       });
       ctx.scene.spawnActor(actor);

@@ -3,6 +3,7 @@ import Noise from "@axiom/noise";
 import SeededRandom from "@axiom/seedRandom";
 import { BLOCKS, BlocksID } from "../content/blocks";
 import { BiomesID } from "../content/biomes";
+import { isInCampMine } from "../world/campZone";
 import type World from "../world/world";
 
 interface TunnelLook {
@@ -85,6 +86,7 @@ class CaveGrid {
     this.open = new Uint8Array(world.totalTiles);
     for (let gy = 0; gy < this.size.height; gy++)
       for (let gx = 0; gx < this.size.width; gx++) {
+        if (isInCampMine(world, gx, gy)) continue;
         const type = world.getType(gx, gy);
         const takes = BLOCKS[type].str !== Infinity && type !== BlocksID.dirt;
         if (takes) this.rock[gx + gy * this.size.width] = 1;

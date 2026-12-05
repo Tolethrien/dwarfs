@@ -59,7 +59,7 @@ const CARD = {
   close: { x: 600, y: 8 },
   beer: { text: { x: 204, y: 104 }, slot: { x: 546, y: 104, size: 48 } },
   equipment: { x: 42, y: 196, size: 56, gap: 12 },
-  stats: { x: 42, y: 304, width: 250, rowHeight: 22 },
+  stats: { x: 42, y: 296, width: 250, rowHeight: 20 },
   morale: { x: 42, y: 426, width: 250, gap: 4 },
   traits: { x: 334, y: 196, width: 276, gap: 10 },
   buttons: { y: 466, x: { previous: 28, promote: 258, next: 488 } },
@@ -343,25 +343,10 @@ export default class DwarfCardUI {
       { label: STAT_NAMES.power, stat: "power" },
       { label: STAT_NAMES.wage, stat: "wage" },
     ];
-    this.addSeniority(card, lines.length);
+    this.addSeniority(card, lines.length + 1);
+    this.addYield(card, lines.length);
     lines.forEach((line, index) => {
-      const row = Navi.append(
-        new UINode({
-          position: {
-            x: px(stats.x),
-            y: px(stats.y + CARD.labelHeight + index * stats.rowHeight),
-          },
-          size: { width: px(stats.width), height: px(stats.rowHeight) },
-          input: "none",
-          style: {
-            backgroundColor: UI_THEME.colors.transparent,
-            layout: "stack",
-            direction: "row",
-            alignMain: "between",
-          },
-        }),
-        card,
-      );
+      const row = this.addStatRow(card, index);
       text(row, line.label, { color: LOOK.muted, size: LOOK.textSize.body });
       text(row, () => this.statText(line.stat), { color: LOOK.text, size: LOOK.textSize.body });
     });
@@ -403,9 +388,22 @@ export default class DwarfCardUI {
     return stat === "wage" ? `${value} L/day` : `${value}`;
   }
 
-  private addSeniority(card: UINode, index: number) {
+  private addYield(card: UINode, index: number) {
+    const row = this.addStatRow(card, index);
+    text(row, STAT_NAMES.yield, { color: LOOK.muted, size: LOOK.textSize.body });
+    text(row, () => this.yieldText(this.current), { color: LOOK.text, size: LOOK.textSize.body });
+    tooltip(row, "How much this dwarf gets out of a block they break");
+  }
+
+  private yieldText(dwarf: Dwarf) {
+    const effects = dwarf.getComponent(Effects);
+    assert(effects !== undefined, `Dwarf ${dwarf.name} has no Effects`);
+    return `${Math.round(effects.yield * 100)}%`;
+  }
+
+  private addStatRow(card: UINode, index: number) {
     const stats = CARD.stats;
-    const row = Navi.append(
+    return Navi.append(
       new UINode({
         position: { x: px(stats.x), y: px(stats.y + CARD.labelHeight + index * stats.rowHeight) },
         size: { width: px(stats.width), height: px(stats.rowHeight) },
@@ -419,11 +417,15 @@ export default class DwarfCardUI {
       }),
       card,
     );
+  }
+
+  private addSeniority(card: UINode, index: number) {
+    const row = this.addStatRow(card, index);
     text(row, "Years of work", { color: LOOK.muted, size: LOOK.textSize.body });
     text(row, () => this.seniorityText(this.current), { color: LOOK.text, size: LOOK.textSize.body });
     tooltip(
       row,
-      `Every ${SENIORITY.hoursPerLevel} worked hours: +${SENIORITY.bonus * 100}% base damage and wage, up to ${SENIORITY.maxLevel} times`,
+      `Every ${SENIORITY.hoursPerLevel} worked hours: +${SENIORITY.bonus * 100}% yield and base wage, up to ${SENIORITY.maxLevel} times`,
     );
   }
 

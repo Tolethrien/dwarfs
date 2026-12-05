@@ -7,6 +7,7 @@ import { rockAt } from "./rocks";
 import { carveCaves } from "./caves";
 import { placeBiomes } from "./biomes";
 import { placeOres } from "./ores";
+import { populateCampMine } from "./campMap";
 import { placeDecorations } from "./decorations";
 
 export const MAP_GEN = {
@@ -47,6 +48,7 @@ export function generateMap(world: World, seed: number) {
   placeBiomes(world, seed);
   carveCaves(world, seed);
   placeOres(world, seed);
+  populateCampMine(world, seed);
   placeDecorations(world, seed);
 }
 

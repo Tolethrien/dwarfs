@@ -21,7 +21,7 @@ import { MainTraitsID } from "../../content/traits";
 import type { SpecialBeerID } from "../../content/beers";
 import { BlocksID } from "../../content/blocks";
 import { LAUNCH_ITEM_IDS, LAUNCH_ITEMS, type LaunchItemID } from "../../content/items";
-import { FlowID, RESOURCES, ResourcesID } from "../../content/resources";
+import { FlowID, RESOURCES, ResourcesID, type ResourceCost } from "../../content/resources";
 import { BuildingsID, STRUCTURES } from "../../content/structures";
 import { CAMP_STORE } from "../../sceneData";
 import type { ShaftSide } from "../../world/buildingShape";
@@ -198,7 +198,7 @@ export default class Stations extends PragmaSystem {
 
   // it blows its crater around it like the starting one's, so a ball has room to fly out (no
   // resources of it, the structures stay); nobody is sent to it until it's connected
-  public build(body: Box) {
+  public build(body: Box, returnCost?: ResourceCost) {
     const crater = STRUCTURES.station.crater;
     const middle = AABB.getCenter(body);
     this.terrain.blast(middle, {
@@ -217,13 +217,13 @@ export default class Stations extends PragmaSystem {
         x: (body.x + body.w / 2) * tile,
         y: (body.y + body.h / 2) * tile,
       },
-      removable: (actor) => this.removableFor(actor),
+      removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
     this.scene.spawnActor(station);
   }
 
-  public buildShaftLauncher(body: Box, side: ShaftSide) {
+  public buildShaftLauncher(body: Box, side: ShaftSide, returnCost?: ResourceCost) {
     const radius = STRUCTURES.shaftLauncher.crater;
     const middle = AABB.getCenter(body);
     this.terrain.blast(middle, {
@@ -243,13 +243,13 @@ export default class Stations extends PragmaSystem {
         y: (body.y + body.h / 2) * tile,
       },
       shaftWall: side,
-      removable: (actor) => this.removableFor(actor),
+      removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
     this.scene.spawnActor(station);
   }
 
-  public buildCrackLauncher(body: Box) {
+  public buildCrackLauncher(body: Box, returnCost?: ResourceCost) {
     const crack = crackTilesUnder(this.terrain.world, body);
     let lowestY = body.y + body.h;
     for (const tile of crack) {
@@ -276,7 +276,7 @@ export default class Stations extends PragmaSystem {
         y: (body.y + body.h / 2) * tile,
       },
       crack: true,
-      removable: (actor) => this.removableFor(actor),
+      removable: (actor) => this.removableFor(actor, returnCost),
     });
     this.stations.push(station);
     this.scene.spawnActor(station);
@@ -304,7 +304,7 @@ export default class Stations extends PragmaSystem {
     return undefined;
   }
 
-  private removableFor(station: Station): Removable {
+  private removableFor(station: Station, returnCost?: ResourceCost): Removable {
     return {
       label: () => station.name,
       canRemove: () => this.removeProblem(station),
@@ -312,6 +312,7 @@ export default class Stations extends PragmaSystem {
         const ordered = this.orderedTo(station).length;
         return ordered > 0 ? `${ordered} ordered dwarfs go back to the tavern` : undefined;
       },
+      refund: returnCost ? () => returnCost : undefined,
       remove: () => this.remove(station),
     };
   }

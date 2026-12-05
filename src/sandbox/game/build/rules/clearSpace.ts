@@ -6,12 +6,14 @@ export interface ClearSpaceOptions {
   layer?: BuildLayer;
   reason?: string;
   checkTerrain?: boolean;
+  allowRails?: boolean;
 }
 
 export function clearSpace(options?: ClearSpaceOptions): BuildRule {
   const layer = options?.layer ?? "main";
   const reason = options?.reason ?? "Something is in the way";
   const checkTerrain = options?.checkTerrain ?? true;
+  const allowRails = options?.allowRails ?? false;
   return {
     check(placement, ctx) {
       const blocked: Position2D[] = [];
@@ -21,7 +23,7 @@ export function clearSpace(options?: ClearSpaceOptions): BuildRule {
       const shape = shapeOf(placement);
       if (shape !== undefined) {
         for (const tile of ctx.space.blockingTiles(shape, layer)) add(tile);
-        if (checkTerrain) {
+        if (checkTerrain && !allowRails) {
           for (const tile of tilesOfShape(shape, ctx.tile)) {
             if (ctx.world.getType(tile.x, tile.y) === BlocksID.rail) add(tile);
           }
@@ -30,6 +32,7 @@ export function clearSpace(options?: ClearSpaceOptions): BuildRule {
       if (checkTerrain) {
         for (const tile of placement.tiles) {
           const type = ctx.world.getType(tile.x, tile.y);
+          if (allowRails && type === BlocksID.rail) continue;
           if (type !== BlocksID.air && BLOCKS[type].str === Infinity) add(tile);
         }
       }

@@ -1,4 +1,5 @@
 import InputManager from "@engine/inputManager";
+import { FlowID } from "../../content/resources";
 import type { BuildContext, BuildTool } from "../build";
 import { BUILD_LOOK } from "../look";
 
@@ -23,12 +24,15 @@ export function removeTool(config: RemoveConfig): BuildTool {
             return;
           }
           if (removable.confirm === false) {
+            const back = removable.refund?.() ?? {};
             removable.remove();
+            if (Object.keys(back).length > 0) ctx.store.addAll(back, FlowID.build);
             return;
           }
           ctx.confirmRemove(
             removable.label(),
             removable.warning?.(),
+            () => removable.refund?.() ?? {},
             () => removable.canRemove?.(),
             () => removable.remove(),
           );
